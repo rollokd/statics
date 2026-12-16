@@ -13,8 +13,8 @@ final class PanelPresenter: NSObject {
     private let fittingSize: (CGSize) -> CGSize
     private var monitors: [Any] = []
     private var reopen = ReopenGuard()
-    /// When the dropdown opened, so the release of the opening click doesn't close it.
-    private var shownAt: TimeInterval = 0
+    /// True once the item is pressed while the dropdown is open, so releasing the opening click doesn't close it.
+    private var itemPressed = false
 
     var isOpen: Bool { panel.isVisible }
 
@@ -61,7 +61,7 @@ final class PanelPresenter: NSObject {
         let frame = Placement.windowFrame(glass: fittingSize(space), item: itemFrame, visibleFrame: screen.visibleFrame)
         panel.setFrame(frame, display: true)
         panel.makeKeyAndOrderFront(nil)
-        shownAt = ProcessInfo.processInfo.systemUptime
+        itemPressed = false
         watchForClicks()
         log.debug("shown, has keyboard: \(self.panel.isKeyWindow)")
     }
@@ -101,8 +101,9 @@ final class PanelPresenter: NSObject {
     /// Waiting for the button's release keeps the press from starting a new session.
     /// On macOS 26 the item's own action closes it.
     private func clickedItem(_ type: NSEvent.EventType) {
-        log.debug("item clicked while open, event type \(type.rawValue)")
-        guard #available(macOS 27, *), type == .leftMouseUp, shownAt + ReopenGuard.window < ProcessInfo.processInfo.systemUptime else { return }
+        if type == .leftMouseDown { itemPressed = true }
+        guard #available(macOS 27, *), type == .leftMouseUp, itemPressed else { return }
+        log.debug("closing after a click on the item")
         reopen.itemClickClosed(at: ProcessInfo.processInfo.systemUptime)
         close()
     }
