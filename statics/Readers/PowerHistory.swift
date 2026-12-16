@@ -12,7 +12,7 @@ enum PowerHistory {
         var latest: (line: Substring, onBattery: Bool)?
         for line in log.split(separator: "\n") {
             let onBattery: Bool
-            if line.contains("Using AC") { onBattery = false } else if line.localizedCaseInsensitiveContains("Using Batt") { onBattery = true } else { continue }
+            if line.contains("Using AC") { onBattery = false } else if line.contains("Using Batt") || line.contains("Using BATT") { onBattery = true } else { continue }
             if latest?.onBattery != onBattery { latest = (line, onBattery) }
         }
         let format = DateFormatter()

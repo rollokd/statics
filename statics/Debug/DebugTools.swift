@@ -8,6 +8,15 @@ import SwiftUI
 @MainActor
 enum DebugTools {
     static func run(with app: AppDelegate) -> Bool {
+        // `-hold column`, or a metric's name, opens the dropdown and leaves it open, to measure what it costs.
+        if let hold = UserDefaults.standard.string(forKey: "hold") {
+            Task {
+                await wait(1)
+                app.presenter.open()
+                if let metric = Metric(rawValue: hold) { app.dropdown.clicked(metric) }
+            }
+            return true
+        }
         if let folder = UserDefaults.standard.string(forKey: "cards") {
             Task {
                 await cards(app, folder: URL(filePath: folder))
@@ -82,6 +91,15 @@ enum DebugTools {
             await capture(panel, backdrop, to: folder.appending(path: "\(metric.rawValue).png"))
         }
         print(app.dropdown.details, app.dropdown.facts)
+        app.presenter.close()
+        backdrop.orderOut(nil)
+        app.settings.show()
+        for tab in 0..<3 {
+            app.settings.select(tab)
+            await wait(1)
+            if let window = app.settings.window { await captureAlone(window, to: folder.appending(path: "settings-\(tab).png")) }
+        }
+        print("item hidden by the notch:", app.menuBarItem.hiddenWidth, "of", app.menuBarItem.width)
     }
 
     /// `statics -dump <seconds>` prints readings as they arrive, to compare with Apple's tools, and how often the menu bar item was redrawn.
@@ -114,6 +132,18 @@ enum DebugTools {
         NSGraphicsContext.current?.flushGraphics()
         try? bitmap.representation(using: .png, properties: [:])!.write(to: URL(filePath: file))
         print("item", dark.size.width, "points wide")
+    }
+
+    private static func captureAlone(_ window: NSWindow, to url: URL) async {
+        do {
+            let content = try await SCShareableContent.currentProcess
+            guard let target = content.windows.first(where: { Int($0.windowID) == window.windowNumber }) else { return print("FAIL nothing to capture") }
+            let configuration = SCStreamConfiguration()
+            configuration.width = Int(target.frame.width * 2)
+            configuration.height = Int(target.frame.height * 2)
+            let image = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: target), configuration: configuration)
+            try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])!.write(to: url)
+        } catch { print("FAIL capture", error) }
     }
 
     private static func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }

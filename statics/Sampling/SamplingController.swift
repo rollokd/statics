@@ -54,7 +54,11 @@ final class SamplingController {
     func setNeedsWatts(_ needed: Bool) { Task { [sampler] in await sampler.setNeedsWatts(needed) } }
 
     func setOpen(_ open: Bool) {
-        if open { dropdown.show(live, power: power.change); readFacts() } else { watchApps(nil) }
+        if open {
+            dropdown.show(live, power: power.change)
+            readFacts()
+            Task { [power] in await power.lookUpIfNeeded() }
+        } else { watchApps(nil) }
         Task { [sampler] in await sampler.setOpen(open) }
     }
 
@@ -98,28 +102,30 @@ final class PowerTracker {
 
     /// Nil until it is known. Never guessed.
     private(set) var change: Change?
-    private var wasOnBattery: Bool?
+    private var isOnBattery: Bool?
     private var slept = false
+    private var needsLookup = true
 
     /// Nil battery means the Mac has none, or it couldn't be read.
     func update(_ battery: BatteryReading?) {
         guard let battery else { return }
         let onBattery = battery.state == .onBattery
-        defer { wasOnBattery = onBattery }
-        guard let wasOnBattery, !(slept && wasOnBattery != onBattery) else {
-            // statics has just started, or the charger was changed during a sleep, so only macOS knows when.
-            slept = false
-            Task {
-                let found = await PowerHistory.lastChange()
-                if let found, found.onBattery == self.wasOnBattery { change = Change(date: found.date, onBattery: found.onBattery) }
-            }
-            return
+        if let isOnBattery, isOnBattery != onBattery {
+            // If it happened during a sleep, only macOS knows when.
+            change = slept ? nil : Change(date: .now, onBattery: onBattery)
+            needsLookup = slept
         }
+        isOnBattery = onBattery
         slept = false
-        if wasOnBattery != onBattery { change = Change(date: .now, onBattery: onBattery) }
     }
 
-    func macWoke() {
-        slept = true
+    func macWoke() { slept = true }
+
+    /// Looks in macOS's power log if we weren't watching. That is slow, so it waits until the dropdown is opened.
+    func lookUpIfNeeded() async {
+        guard needsLookup, isOnBattery != nil else { return }
+        needsLookup = false
+        let found = await PowerHistory.lastChange()
+        if change == nil, let found, found.onBattery == isOnBattery { change = Change(date: found.date, onBattery: found.onBattery) }
     }
 }
