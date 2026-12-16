@@ -8,6 +8,13 @@ import SwiftUI
 @MainActor
 enum DebugTools {
     static func run(with app: AppDelegate) {
+        if let seconds = UserDefaults.standard.string(forKey: "dump").flatMap(Double.init) {
+            Task {
+                await dump(app, for: seconds)
+                NSApp.terminate(nil)
+            }
+            return
+        }
         guard let folder = UserDefaults.standard.string(forKey: "check") else { return }
         Task {
             await check(app, folder: URL(filePath: folder))
@@ -44,6 +51,37 @@ enum DebugTools {
             await capture(panel, backdrop, to: folder.appending(path: "\(name)-2.png"))
         }
         print("glass frame", panel.frame.insetBy(dx: Layout.shadowMargin, dy: Layout.shadowMargin), "screen", panel.screen?.visibleFrame ?? .zero)
+    }
+
+    /// `statics -dump <seconds>` prints readings as they arrive, to compare with Apple's tools, and how often the menu bar item was redrawn.
+    /// With `-bar <file>` it also saves the menu bar image over a dark and a light background.
+    private static func dump(_ app: AppDelegate, for seconds: Double) async {
+        setvbuf(stdout, nil, _IOLBF, 0)
+        let live = app.sampling.live, end = ContinuousClock.now + .seconds(seconds)
+        while ContinuousClock.now < end {
+            await wait(2)
+            print("cpu", live.cpu.map { "user \(Format.percent($0.user)) system \(Format.percent($0.system)) " + $0.cores.map { "\($0.tier):\(Int($0.usage * 100))" }.joined(separator: " ") } ?? "none")
+            print("memory", live.memory.map { "app \(Format.memory($0.app)) wired \(Format.memory($0.wired)) compressed \(Format.memory($0.compressed)) used \(Format.memory($0.used))" } ?? "none")
+            print("network", live.network.map { "\($0.connection.name) down \($0.speed?.down ?? -1) up \($0.speed?.up ?? -1)" } ?? "none")
+            print("battery", live.battery.map(Format.battery) ?? "none", "| redraws", app.menuBarItem.drawCount)
+        }
+        guard let file = UserDefaults.standard.string(forKey: "bar") else { return }
+        let content = MenuBarContent(live), scale: CGFloat = 4
+        let dark = MenuBarImage(dark: true).image(content), light = MenuBarImage(dark: false).image(content)
+        let size = NSSize(width: dark.size.width + 24, height: 68)
+        let bitmap = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale), bitsPerSample: 8,
+            samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        bitmap.size = size
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+        for (image, background, y) in [(dark, NSColor(white: 0.2, alpha: 1), 34), (light, NSColor(white: 0.85, alpha: 1), 0)] as [(NSImage, NSColor, CGFloat)] {
+            background.setFill()
+            NSRect(x: 0, y: y, width: size.width, height: 34).fill()
+            image.draw(in: NSRect(x: 12, y: y + 6, width: image.size.width, height: image.size.height))
+        }
+        NSGraphicsContext.current?.flushGraphics()
+        try? bitmap.representation(using: .png, properties: [:])!.write(to: URL(filePath: file))
+        print("item", dark.size.width, "points wide")
     }
 
     private static func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
