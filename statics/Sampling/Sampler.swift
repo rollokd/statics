@@ -1,46 +1,96 @@
-import AppKit
+import Foundation
 
-/// Takes all regular readings on one timer, away from the main thread.
+/// Takes all regular readings on one timer, away from the main thread, and records history.
 actor Sampler {
+    enum Output: Sendable {
+        case update(Sample)
+        /// Something changed between updates.
+        case change(Sample)
+        case details(Details)
+        case gpuWatts(Double?)
+        case history(History, DayTotals?)
+    }
+
     private var cpu = CPUReader()
+    private let gpu = GPUReader()
     private let memory = MemoryReader()
     private var network = NetworkReader()
+    private let storage = StorageSpeedReader()
     private let battery = BatteryReader()
+    private lazy var details = DetailsReader()
+
+    private let file: HistoryFile
+    private var history: History
+    private var totals: DayTotals?
 
     private var pacing = Pacing()
+    private var isOpen = false
+    /// The menu bar item shows GPU watts, which needs one detailed reading even with the dropdown closed.
+    private var needsWatts = false
+    private lazy var watts = IOReport()
     private var loop: Task<Void, Never>?
     private var sample = Sample()
-    private var batteryReadAt: ContinuousClock.Instant?
-    private let deliver: @MainActor (Sample) -> Void
+    /// When the last update was taken. Nil after a sleep, so history isn't filled in for that time.
+    private var lastUpdate: Date?
+    private var everyMinute: ContinuousClock.Instant?
+    private var lastSave = ContinuousClock.now
+    private let deliver: @MainActor (Output) -> Void
 
-    init(deliver: @escaping @MainActor (Sample) -> Void) { self.deliver = deliver }
+    init(file: HistoryFile, deliver: @escaping @MainActor (Output) -> Void) {
+        self.file = file
+        self.deliver = deliver
+        (history, totals) = file.load()
+    }
 
     func start(_ pacing: Pacing) {
         self.pacing = pacing
-        // CPU and network need two counts, so take the first pair quickly instead of waiting a full interval.
+        // Speeds and CPU use need two counts, so take the first pair quickly instead of waiting a full interval.
         _ = cpu.read()
         _ = network.read()
+        _ = storage.read()
+        lastUpdate = .now
         run(after: .milliseconds(500))
     }
 
     func change(to pacing: Pacing) {
         guard pacing != self.pacing else { return }
-        let wokeUp = self.pacing.displayAsleep && !pacing.displayAsleep
         self.pacing = pacing
-        if wokeUp { startAfresh() } else { run(after: .seconds(pacing.seconds)) }
+        // Waking the display shouldn't wait out the rest of a slow interval.
+        run(after: .milliseconds(200))
     }
 
     /// After a sleep, the old counts would give a misleading average.
     func startAfresh() {
         cpu.reset()
         network.reset()
+        storage.reset()
         start(pacing)
     }
 
     func batteryChanged() async {
-        batteryReadAt = .now
         sample.battery = battery.read()
-        await deliver(sample)
+        await deliver(.change(sample))
+    }
+
+    /// Takes the detailed readings only while the dropdown is open.
+    func setOpen(_ open: Bool) async {
+        guard open != isOpen else { return }
+        isOpen = open
+        guard open else { return }
+        await deliver(.history(history, totals))
+        details.begin()
+        try? await Task.sleep(for: .milliseconds(300))
+        await readDetails()
+    }
+
+    func setNeedsWatts(_ needed: Bool) {
+        needsWatts = needed
+        watts?.reset()
+    }
+
+    func save() {
+        file.save(history, totals)
+        lastSave = .now
     }
 
     private func run(after delay: Duration) {
@@ -57,52 +107,45 @@ actor Sampler {
 
     private func tick() async -> Duration {
         sample.cpu = cpu.read()
+        sample.gpu = gpu.read()
         sample.memory = memory.read()
         sample.network = network.read()
-        // macOS tells us about battery changes. Once a minute is a safety net.
-        if batteryReadAt.map({ .now - $0 > .seconds(60) }) ?? true {
-            batteryReadAt = .now
+        sample.storage = storage.read()
+        if everyMinute.map({ .now - $0 > .seconds(58) }) ?? true {
+            everyMinute = .now
+            storage.refreshDrives()
+            sample.volumes = VolumeReader.read()
+            // macOS reports battery changes itself. This is a safety net.
             sample.battery = battery.read()
         }
-        await deliver(sample)
+        await record()
+        await deliver(.update(sample))
+        if needsWatts { await deliver(.gpuWatts(watts?.read()?.gpuWatts)) }
+        if isOpen { await readDetails() }
         return .seconds(pacing.seconds)
     }
-}
 
-/// Starts the sampler and keeps its pace right as the Mac sleeps, wakes or enters Low Power Mode.
-@MainActor
-final class SamplingController {
-    let live = LiveReadings()
-    private let sampler: Sampler
-    private var pacing = Pacing()
-    private var batteryWatcher: BatteryWatcher?
-
-    init() {
-        let live = live
-        sampler = Sampler { live.apply($0) }
-    }
-
-    func start() {
-        pacing.lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
-        Task { [sampler, pacing] in await sampler.start(pacing) }
-        batteryWatcher = BatteryWatcher { [sampler] in Task { await sampler.batteryChanged() } }
-
-        let workspace = NSWorkspace.shared.notificationCenter
-        workspace.addObserver(self, selector: #selector(displaySlept), name: NSWorkspace.screensDidSleepNotification, object: nil)
-        workspace.addObserver(self, selector: #selector(displayWoke), name: NSWorkspace.screensDidWakeNotification, object: nil)
-        workspace.addObserver(self, selector: #selector(macWoke), name: NSWorkspace.didWakeNotification, object: nil)
-        // Low Power Mode changes can arrive on any thread.
-        NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.update { $0.lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled } }
+    private func record() async {
+        let now = Date.now
+        defer { lastUpdate = now }
+        guard let lastUpdate, now > lastUpdate else { return }
+        history.add(sample.lanes, from: lastUpdate, to: now)
+        if let speed = sample.network?.speed {
+            totals = totals ?? DayTotals(day: Calendar.current.startOfDay(for: now))
+            totals?.add(speed, seconds: now.timeIntervalSince(lastUpdate), at: now)
         }
+        if .now - lastSave > .seconds(300) { save() }
+        if isOpen, History.minute(of: now) != History.minute(of: lastUpdate) { await deliver(.history(history, totals)) }
     }
 
-    @objc private func displaySlept() { update { $0.displayAsleep = true } }
-    @objc private func displayWoke() { update { $0.displayAsleep = false } }
-    @objc private func macWoke() { Task { [sampler] in await sampler.startAfresh() } }
-
-    private func update(_ change: (inout Pacing) -> Void) {
-        change(&pacing)
-        Task { [sampler, pacing] in await sampler.change(to: pacing) }
+    private func readDetails() async {
+        guard isOpen else { return }
+        let (details, gpuActive) = details.read(interface: network.interface)
+        // The driver sometimes reports 0% for a GPU that is fully busy.
+        if let usage = sample.gpu?.usage, let gpuActive, usage < 0.03, gpuActive > 0.6 {
+            sample.gpu = GPUReading(usage: gpuActive, memory: sample.gpu?.memory)
+            await deliver(.change(sample))
+        }
+        await deliver(.details(details))
     }
 }

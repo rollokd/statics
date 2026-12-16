@@ -1,0 +1,103 @@
+import Foundation
+
+/// Finds the busiest apps for one metric, only while its card is open.
+actor AppLists {
+    private var names = ProcessNames()
+    private var loop: Task<Void, Never>?
+    private var othersMemory: (bytes: [pid_t: UInt64], at: ContinuousClock.Instant)?
+    private let deliver: @MainActor (Metric, [AppUse]) -> Void
+
+    init(deliver: @escaping @MainActor (Metric, [AppUse]) -> Void) { self.deliver = deliver }
+
+    /// Starts reading for a metric, or stops if it is nil.
+    func watch(_ metric: Metric?, every seconds: Int) {
+        loop?.cancel()
+        loop = nil
+        guard let metric else { return }
+        loop = Task(priority: .utility) { [weak self] in
+            var last: Count?
+            // Most lists need two readings, so take the second one soon.
+            var delay = Duration.milliseconds(600)
+            while !Task.isCancelled {
+                guard let count = await self?.count(metric) else { return }
+                if let list = await self?.list(metric, from: last, to: count), !Task.isCancelled { await self?.deliver(metric, list) }
+                last = count
+                do { try await Task.sleep(for: delay, tolerance: delay / 10) } catch { return }
+                delay = .seconds(seconds)
+            }
+        }
+    }
+
+    /// Running totals by process. Memory is not a running total, so it is used as it is.
+    struct Count {
+        let time: Double
+        /// The key is the process, or the GPU client.
+        let totals: [UInt64: (pid: pid_t, value: Double)]
+    }
+
+    private func count(_ metric: Metric) async -> Count {
+        let totals: [UInt64: (pid: pid_t, value: Double)]
+        switch metric {
+        case .cpu:
+            let others = await Shell.run("/bin/ps", ["-axo", "pid=,uid=,time="]).map { ToolOutput.cpuSeconds(ps: $0, notOwnedBy: getuid()) } ?? [:]
+            totals = Self.keyed(ProcessUsage.all().mapValues(\.cpu).merging(others) { own, _ in own })
+        case .gpu:
+            totals = GPUClients.all().mapValues { ($0.pid, $0.seconds) }
+        case .memory:
+            let others = await othersMemoryNow().mapValues(Double.init)
+            totals = Self.keyed(ProcessUsage.all().mapValues { Double($0.memory) }.merging(others) { own, _ in own })
+        case .network:
+            let hidden = "time,interface,state,rx_dupe,rx_ooo,re-tx,rtt_avg,rcvsize,tx_win,tc_class,tc_mgt,cc_algo,P,C,R,W,arch"
+            let text = await Shell.run("/usr/bin/nettop", ["-P", "-L", "1", "-n", "-x", "-t", "external", "-k", hidden]) ?? ""
+            totals = Self.keyed(ToolOutput.networkBytes(nettop: text).mapValues(Double.init))
+        case .storage:
+            totals = Self.keyed(ProcessUsage.all().mapValues { Double($0.diskBytes) })
+        case .battery:
+            totals = Self.keyed(ProcessUsage.all().mapValues(\.joules))
+        }
+        return Count(time: Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) / 1e9, totals: totals)
+    }
+
+    private static func keyed(_ values: [pid_t: Double]) -> [UInt64: (pid: pid_t, value: Double)] {
+        Dictionary(uniqueKeysWithValues: values.map { (UInt64($0.key), ($0.key, $0.value)) })
+    }
+
+    /// `top` is the only tool that can see other users' memory, and one run takes half a second of processor time.
+    private func othersMemoryNow() async -> [pid_t: UInt64] {
+        if let othersMemory, .now - othersMemory.at < .seconds(60) { return othersMemory.bytes }
+        let bytes = await Shell.run("/usr/bin/top", ["-l", "1", "-n", "10000", "-stats", "pid,mem"]).map(ToolOutput.memory) ?? [:]
+        othersMemory = (bytes, .now)
+        return bytes
+    }
+
+    private func list(_ metric: Metric, from old: Count?, to new: Count) -> [AppUse]? {
+        var byProcess: [pid_t: Double] = [:]
+        if metric == .memory {
+            for entry in new.totals.values { byProcess[entry.pid, default: 0] += entry.value }
+        } else {
+            guard let old, new.time > old.time else { return nil }
+            byProcess = Self.rates(from: old, to: new)
+        }
+        names.keep(Set(new.totals.values.map(\.pid)))
+        return Self.busiest(byProcess.compactMap { pid, value in names.app(for: pid).map { ($0, value) } })
+    }
+
+    /// Change each second, by process. Anything new since the last reading waits for the next one.
+    static func rates(from old: Count, to new: Count) -> [pid_t: Double] {
+        var result: [pid_t: Double] = [:]
+        for (key, entry) in new.totals {
+            guard let before = old.totals[key], before.pid == entry.pid, entry.value > before.value else { continue }
+            result[entry.pid, default: 0] += (entry.value - before.value) / (new.time - old.time)
+        }
+        return result
+    }
+
+    /// Adds up the processes of each app, and keeps the five busiest.
+    static func busiest(_ processes: [(app: ProcessNames.App, value: Double)]) -> [AppUse] {
+        var apps: [String: AppUse] = [:]
+        for (app, value) in processes {
+            apps[app.id, default: AppUse(id: app.id, name: app.name, path: app.path, value: 0)].value += value
+        }
+        return Array(apps.values.sorted { ($0.value, $1.id) > ($1.value, $0.id) }.prefix(5))
+    }
+}
