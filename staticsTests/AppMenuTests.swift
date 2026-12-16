@@ -5,6 +5,6 @@ import Testing
     @Test func offersSettingsAboutAndQuit() {
         let items = AppMenu().make().items.filter { !$0.isSeparatorItem }
         #expect(items.map(\.title) == ["Settings…", "About statics", "Quit statics"])
-        #expect(items.map(\.isEnabled) == [false, true, true])
+        #expect(items.map(\.isEnabled) == [true, true, true])
     }
 }

@@ -1,0 +1,177 @@
+import AppKit
+import SwiftUI
+
+/// One window with three tabs. Changes apply straight away.
+@MainActor
+final class SettingsWindow: NSObject, NSWindowDelegate {
+    private let preferences: Preferences
+    private let item: MenuBarItem
+    private(set) var window: NSWindow?
+
+    init(preferences: Preferences, item: MenuBarItem) {
+        self.preferences = preferences
+        self.item = item
+    }
+
+    func show() {
+        if window == nil {
+            let tabs = NSTabViewController()
+            tabs.tabStyle = .toolbar
+            tabs.addTabViewItem(tab("General", "gearshape", GeneralSettings(preferences: preferences)))
+            tabs.addTabViewItem(tab("Menu Bar", "menubar.rectangle", MenuBarSettings(preferences: preferences, item: item)))
+            tabs.addTabViewItem(tab("Dropdown", "rectangle.grid.1x2", DropdownSettings(preferences: preferences)))
+            let window = NSWindow(contentViewController: tabs)
+            window.styleMask = [.titled, .closable, .miniaturizable]
+            window.toolbarStyle = .preference
+            window.isReleasedWhenClosed = false
+            window.delegate = self
+            window.center()
+            self.window = window
+        }
+        NSApp.activate()
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    /// Shows one tab, for checks.
+    func select(_ index: Int) { (window?.contentViewController as? NSTabViewController)?.selectedTabViewItemIndex = index }
+
+    /// Lets go of the window, so its live preview stops drawing.
+    func windowWillClose(_ notification: Notification) { window = nil }
+
+    private func tab(_ name: String, _ symbol: String, _ view: some View) -> NSTabViewItem {
+        let content = NSHostingController(rootView: view.frame(width: 520))
+        content.sizingOptions = .preferredContentSize
+        content.title = name
+        let item = NSTabViewItem(viewController: content)
+        item.label = name
+        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        return item
+    }
+}
+
+private struct GeneralSettings: View {
+    @Bindable var preferences: Preferences
+    @State private var opensAtLogin = LoginItem.isOn
+    @State private var loginFailed = false
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Open at login", isOn: $opensAtLogin)
+                    .onChange(of: opensAtLogin) { _, wanted in
+                        loginFailed = !LoginItem.set(wanted)
+                        if loginFailed { opensAtLogin = LoginItem.isOn }
+                    }
+                if loginFailed { Text("macOS didn't allow this. Try System Settings, General, Login Items.").font(.callout).foregroundStyle(.secondary) }
+            }
+            Section {
+                Picker("Update every", selection: $preferences.interval) {
+                    ForEach(Preferences.intervals, id: \.self) { Text($0 == 1 ? "1 second" : "\($0) seconds").tag($0) }
+                }
+            } footer: {
+                Text("Faster updates use more power. In Low Power Mode, statics updates every 5 seconds or slower.").foregroundStyle(.secondary)
+            }
+            Section {
+                Picker("Colours", selection: $preferences.colours) { ForEach(ColourSet.allCases, id: \.self) { Text($0.name).tag($0) } }
+                    .pickerStyle(.segmented)
+                Picker("Temperature", selection: $preferences.temperatureUnit) { ForEach(TemperatureUnit.allCases, id: \.self) { Text($0.name).tag($0) } }
+            }
+        }
+        .formStyle(.grouped)
+        .fixedSize(horizontal: false, vertical: true)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in opensAtLogin = LoginItem.isOn }
+    }
+}
+
+private struct MenuBarSettings: View {
+    @Bindable var preferences: Preferences
+    let item: MenuBarItem
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 0) {
+                preview(dark: true, [.indigo, .purple])
+                preview(dark: false, [.mint.opacity(0.6), .yellow.opacity(0.5)])
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Preview of the menu bar item")
+            Text("Drag to reorder. Currently \(Int(item.width)) points wide.").font(.callout).foregroundStyle(.secondary)
+            if item.hiddenWidth > 0 {
+                Label(
+                    "About \(Int(item.hiddenWidth)) points are hidden behind the notch. Turn something off, choose a smaller style, or make room by quitting another menu bar app.",
+                    systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            }
+            List {
+                ForEach($preferences.menuBar) { $choice in
+                    HStack(spacing: 10) {
+                        Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary).accessibilityHidden(true)
+                        Toggle(isOn: $choice.isOn) { Label(choice.metric.name, systemImage: choice.metric.symbol) }.toggleStyle(.checkbox)
+                        Spacer()
+                        Picker("\(choice.metric.name) style", selection: $choice.style) {
+                            ForEach(choice.metric.menuBarStyles, id: \.self) { Text($0.name) }
+                        }
+                        .labelsHidden()
+                        .frame(width: 180)
+                        .disabled(!choice.isOn)
+                    }
+                    .padding(.vertical, 3)
+                }
+                .onMove { preferences.menuBar.move(fromOffsets: $0, toOffset: $1) }
+            }
+            .frame(height: 262)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            Grid(alignment: .leading, verticalSpacing: 9) {
+                GridRow {
+                    Text("Labels")
+                    Picker("Labels", selection: $preferences.menuBarLabels) { ForEach(MenuBarLabels.allCases, id: \.self) { Text($0.name).tag($0) } }
+                }
+                GridRow {
+                    Text("Colour")
+                    Picker("Colour", selection: $preferences.menuBarOneColour) {
+                        Text("One colour").tag(true)
+                        Text("Colour").tag(false)
+                    }
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+        }
+        .padding(20)
+    }
+
+    private func preview(dark: Bool, _ background: [Color]) -> some View {
+        Image(nsImage: MenuBarImage(item.content, dark: dark).image())
+            .renderingMode(.original)
+            .frame(maxWidth: .infinity)
+            .frame(height: 44)
+            .background(LinearGradient(colors: background, startPoint: .leading, endPoint: .trailing))
+            .clipped()
+    }
+}
+
+private struct DropdownSettings: View {
+    @Bindable var preferences: Preferences
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Choose what the dropdown shows. Drag to reorder.").font(.callout).foregroundStyle(.secondary)
+            List {
+                ForEach($preferences.dropdown) { $choice in
+                    HStack(spacing: 10) {
+                        Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary).accessibilityHidden(true)
+                        Toggle(isOn: $choice.isOn) { Label(choice.metric.name, systemImage: choice.metric.symbol) }.toggleStyle(.checkbox)
+                        Spacer()
+                    }
+                    .padding(.vertical, 3)
+                }
+                .onMove { preferences.dropdown.move(fromOffsets: $0, toOffset: $1) }
+            }
+            .frame(height: 220)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .padding(20)
+    }
+}

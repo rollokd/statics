@@ -5,12 +5,12 @@ import AppKit
 final class AppMenu: NSObject {
     /// Called before About opens, so the dropdown gets out of the way.
     var willOpenWindow: () -> Void = {}
+    var onSettings: () -> Void = {}
 
     func make() -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
-        let settings = menu.addItem(withTitle: "Settings…", action: nil, keyEquivalent: ",")
-        settings.isEnabled = false // arrives in step 6 of the build order
+        menu.addItem(withTitle: "Settings…", action: #selector(settings), keyEquivalent: ",").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "About statics", action: #selector(about), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Quit statics", action: #selector(quit), keyEquivalent: "q").target = self
@@ -21,6 +21,8 @@ final class AppMenu: NSObject {
         let below = NSPoint(x: 0, y: view.isFlipped ? view.bounds.maxY + 4 : -4)
         make().popUp(positioning: nil, at: below, in: view)
     }
+
+    @objc private func settings() { onSettings() }
 
     @objc private func about() {
         willOpenWindow()

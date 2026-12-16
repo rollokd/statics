@@ -9,6 +9,7 @@ final class MenuBarItem: NSObject {
     let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let menu: AppMenu
     private let live: LiveReadings
+    private let preferences: Preferences
     private var drawn: (content: MenuBarContent, dark: Bool)?
     private var appearance: NSKeyValueObservation?
     /// How many times the image has been drawn, to check that unchanged readings cost nothing.
@@ -18,9 +19,10 @@ final class MenuBarItem: NSObject {
     /// Called before a right-click opens the menu, so the dropdown gets out of the way.
     var willOpenMenu: () -> Void = {}
 
-    init(menu: AppMenu, live: LiveReadings) {
+    init(menu: AppMenu, live: LiveReadings, preferences: Preferences) {
         self.menu = menu
         self.live = live
+        self.preferences = preferences
         super.init()
         guard let button = statusItem.button else { return }
         button.target = self
@@ -45,15 +47,34 @@ final class MenuBarItem: NSObject {
         }
     }
 
+    /// In points.
+    var width: CGFloat { statusItem.button?.image?.size.width ?? 0 }
+
+    /// How much of the item sits behind the notch, in points. Zero on a screen without one.
+    var hiddenWidth: CGFloat {
+        guard let window = statusItem.button?.window, let right = window.screen?.auxiliaryTopRightArea else { return 0 }
+        return max(0, min(right.minX - window.frame.minX, window.frame.width)).rounded()
+    }
+
+    /// What the item shows now.
+    var content: MenuBarContent {
+        let choices = preferences.menuBar
+        // Looking at recent readings means redrawing with every update, so only do it for a graph.
+        let hasGraph = choices.contains { $0.isOn && $0.style == .graph }
+        return MenuBarContent(
+            sample: live.sample, recent: hasGraph ? live.recent : [:], watts: live.gpuWatts, choices: choices,
+            labels: preferences.menuBarLabels, colours: preferences.colours, isOneColour: preferences.menuBarOneColour)
+    }
+
     private func draw() {
-        let content = MenuBarContent(live)
+        let content = content
         guard let button = statusItem.button else { return }
         let dark = button.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         if let drawn, drawn == (content, dark) { return }
         drawn = (content, dark)
         drawCount += 1
-        button.image = MenuBarImage(dark: dark).image(content)
-        button.setAccessibilityLabel(MenuBarContent.spoken(cpu: live.cpu, memory: live.memory, network: live.network, battery: live.battery))
+        button.image = MenuBarImage(content, dark: dark).image()
+        button.setAccessibilityLabel(Spoken.menuBar(live.sample, content.parts.map(\.metric)))
     }
 
     @objc private func clicked(_ button: NSStatusBarButton) {

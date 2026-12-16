@@ -8,44 +8,86 @@ struct MenuBarContent: Equatable {
         let role: CoreTier.Role
     }
 
-    struct Battery: Equatable {
-        let percent: Int
-        let charging: Bool
-        var isLow: Bool { percent <= 20 && !charging }
+    enum Drawing: Equatable {
+        case cores([Bar])
+        /// Bar heights in half points, oldest first. Nil heights were not recorded.
+        case graph([Int?])
+        /// Second series above the middle, first below, as in the speeds style.
+        case mirroredGraph([Pair?])
+        /// `widest` keeps the width steady as the value changes.
+        case text(String, widest: String)
+        /// In 48ths.
+        case ring(Int)
+        /// In half points.
+        case level(Int)
+        case speeds(up: String, down: String)
+        case battery(percent: Int, charging: Bool, number: Bool)
     }
 
-    /// The tallest a core bar can be, in points.
+    struct Pair: Equatable { let up: Int; let down: Int }
+
+    struct Part: Equatable {
+        let metric: Metric
+        let drawing: Drawing
+    }
+
+    /// The space for bars inside a box, in points.
     static let barHeight: CGFloat = 13
+    static let graphBars = 16
+    private static let full = Int(barHeight * 2)
 
-    /// Nil while there is no reading.
-    var cores: [Bar]?
-    var memory: String?
-    var up: String?
-    var down: String?
-    /// Nil on a Mac without a battery, which leaves it out.
-    var battery: Battery?
+    /// Empty when everything is turned off, which shows the statics icon.
+    let parts: [Part]
+    let labels: MenuBarLabels
+    let colours: ColourSet
+    let isOneColour: Bool
 
-    @MainActor init(_ live: LiveReadings) {
-        self.init(cpu: live.cpu, memory: live.memory, network: live.network, battery: live.battery)
+    /// Low batteries are red, so the image can't take the menu bar's colour then.
+    var hasLowBattery: Bool {
+        parts.contains { if case .battery(let percent, let charging, _) = $0.drawing { percent <= 20 && !charging } else { false } }
     }
 
-    init(cpu: CPUReading?, memory: MemoryReading?, network: NetworkReading?, battery: BatteryReading?) {
-        cores = cpu.map { cpu in
-            cpu.cores.map { Bar(halfPoints: max(3, Int((Self.barHeight * 2 * $0.usage).rounded())), role: cpu.tiers[$0.tier].role) }
+    init(sample: Sample, recent: [Metric: [GraphBar?]], watts: Double? = nil, choices: [MenuBarChoice], labels: MenuBarLabels, colours: ColourSet, isOneColour: Bool) {
+        parts = choices.filter(\.isOn).compactMap { choice in
+            Self.drawing(choice, sample, recent[choice.metric] ?? [], watts).map { Part(metric: choice.metric, drawing: $0) }
         }
-        self.memory = memory.map { Format.percent($0.usedShare) }
-        up = network?.speed.map { Format.speed($0.up) }
-        down = network?.speed.map { Format.speed($0.down) }
-        self.battery = battery.map { Battery(percent: Int(($0.charge * 100).rounded()), charging: $0.state == .charging) }
+        self.labels = labels
+        self.colours = colours
+        self.isOneColour = isOneColour
     }
 
-    /// One sentence for VoiceOver.
-    static func spoken(cpu: CPUReading?, memory: MemoryReading?, network: NetworkReading?, battery: BatteryReading?) -> String {
-        var parts: [String] = []
-        if let cpu { parts.append("CPU \(Format.percent(cpu.total))") }
-        if let memory { parts.append("memory \(Format.percent(memory.usedShare))") }
-        if let speed = network?.speed { parts.append("download \(Format.speed(speed.down)), upload \(Format.speed(speed.up))") }
-        if let battery { parts.append("battery \(Format.percent(battery.charge))\(battery.state == .charging ? ", charging" : "")") }
-        return parts.isEmpty ? "statics" : "statics: " + parts.joined(separator: ", ")
+    /// Nil only for a battery on a Mac without one. A reading that is missing for now shows a dash.
+    private static func drawing(_ choice: MenuBarChoice, _ sample: Sample, _ recent: [GraphBar?], _ watts: Double?) -> Drawing? {
+        func percentage(_ share: Double?) -> Drawing { .text(share.map(Format.percent) ?? "–", widest: "88%") }
+        let dash = Drawing.text("–", widest: "88%")
+        switch (choice.metric, choice.style) {
+        case (.cpu, .coreBars):
+            guard let cpu = sample.cpu else { return dash }
+            return .cores(cpu.cores.map { Bar(halfPoints: height($0.usage, atLeast: 3), role: cpu.tiers[$0.tier].role) })
+        case (.network, .graph):
+            let shown = recent.suffix(graphBars)
+            let top = max(BarGraph.quietSpeed, shown.compactMap { $0 }.map { max($0.first, $0.second) }.max() ?? 0)
+            return .mirroredGraph(padded(shown.map { bar in
+                bar.map { Pair(up: max(2, Int(($0.second / top * 12).rounded())), down: max(2, Int(($0.first / top * 12).rounded()))) }
+            }))
+        case (_, .graph): return .graph(padded(recent.suffix(graphBars).map { $0.map { height($0.first + $0.second, atLeast: 2) } }))
+        case (.cpu, _): return percentage(sample.cpu?.total)
+        case (.gpu, .watts): return .text(watts.map { "\(Int($0.rounded())) W" } ?? "–", widest: "88 W")
+        case (.gpu, _): return percentage(sample.gpu?.usage)
+        case (.memory, .ring): return sample.memory.map { .ring(Int(($0.usedShare * 48).rounded())) } ?? dash
+        case (.memory, .bar): return sample.memory.map { .level(height($0.usedShare, atLeast: 2)) } ?? dash
+        case (.memory, _): return percentage(sample.memory?.usedShare)
+        case (.network, _):
+            let speed = sample.network?.speed
+            return .speeds(up: speed.map { Format.speed($0.up).text } ?? "–", down: speed.map { Format.speed($0.down).text } ?? "–")
+        case (.storage, .freeSpace): return .text(sample.volumes.first.map { Format.space($0.free).text } ?? "–", widest: "888 GB")
+        case (.storage, .bar): return sample.volumes.first.map { .level(height($0.usedShare, atLeast: 2)) } ?? dash
+        case (.storage, _): return percentage(sample.volumes.first?.usedShare)
+        case (.battery, let style):
+            return sample.battery.map { .battery(percent: Int(($0.charge * 100).rounded()), charging: $0.state == .charging, number: style != .batteryOnly) }
+        }
     }
+
+    private static func height(_ share: Double, atLeast least: Int) -> Int { max(least, Int((Double(full) * min(1, share)).rounded())) }
+    private static func padded<Value>(_ values: [Value?]) -> [Value?] { Array(repeating: nil, count: graphBars - values.count) + values }
 }

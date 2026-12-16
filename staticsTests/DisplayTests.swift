@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import statics
 
@@ -16,34 +17,118 @@ struct FormatTests {
         (0, "0 KB/s"), (999_499, "999 KB/s"), (999_500, "1.0 MB/s"), (18_300_000, "18.3 MB/s"),
         (99_950_000, "100 MB/s"), (1_250_000_000, "1.2 GB/s"),
     ] as [(Double, String)])
-    func speeds(bytes: Double, text: String) { #expect(Format.speed(bytes) == text) }
+    func speeds(bytes: Double, text: String) { #expect(Format.speed(bytes).text == text) }
+
+    @Test(arguments: [(8_400_000_000, "8.4 GB"), (364_950_000_000, "365 GB"), (1_200_000_000_000, "1.2 TB")] as [(Int64, String)])
+    func space(bytes: Int64, text: String) { #expect(Format.space(bytes).text == text) }
+
+    @Test(arguments: [(59, "0m"), (11_520, "3h 12m"), (187_200, "2d 4h")] as [(Double, String)])
+    func durations(seconds: Double, text: String) { #expect(Format.duration(seconds) == text) }
 
     @Test func battery() {
-        #expect(Format.battery(.init(charge: 0.43, state: .onBattery, minutesLeft: 321)) == "43%  ·  5:21 left")
-        #expect(Format.battery(.init(charge: 0.43, state: .onBattery, minutesLeft: nil)) == "43%  ·  Calculating")
+        #expect(Format.batteryState(.init(charge: 0.43, state: .onBattery, minutesLeft: 321)) == "5:21 left")
+        #expect(Format.batteryState(.init(charge: 0.43, state: .onBattery, minutesLeft: nil)) == "Calculating")
+        #expect(Format.batteryState(.init(charge: 0.8, state: .pluggedInNotCharging, minutesLeft: nil)) == "Not charging")
+    }
+
+    @Test func temperatures() {
+        #expect(Format.temperature(59, .celsius) == "59°")
+        #expect(Format.temperature(59, .fahrenheit) == "138°")
     }
 }
 
 struct MenuBarContentTests {
     let tiers = [CoreTier(name: "Efficiency", role: .efficiency)]
-    func content(core: Double, memory: UInt64 = 50) -> MenuBarContent {
-        MenuBarContent(
-            cpu: CPUReading(user: core, system: 0, cores: [.init(tier: 0, usage: core)], tiers: tiers),
-            memory: MemoryReading(app: memory, wired: 0, compressed: 0, total: 1000), network: nil, battery: nil)
+
+    func content(core: Double = 0.5, memory: UInt64 = 500, battery: BatteryReading? = nil, choices: [MenuBarChoice] = MenuBarChoice.standard) -> MenuBarContent {
+        var sample = Sample()
+        sample.cpu = CPUReading(user: core, system: 0, cores: [.init(tier: 0, usage: core)], tiers: tiers)
+        sample.memory = MemoryReading(app: memory, wired: 0, compressed: 0, total: 1000)
+        sample.battery = battery
+        return MenuBarContent(sample: sample, recent: [:], choices: choices, labels: .text, colours: .spectrum, isOneColour: false)
     }
 
     @Test func ignoresChangesTooSmallToSee() {
         #expect(content(core: 0.5) == content(core: 0.505))
-        #expect(content(core: 0.5, memory: 500) == content(core: 0.5, memory: 502))
+        #expect(content(memory: 500) == content(memory: 502))
     }
 
     @Test func noticesVisibleChanges() {
         #expect(content(core: 0.5) != content(core: 0.6))
-        #expect(content(core: 0.5, memory: 500) != content(core: 0.5, memory: 510))
+        #expect(content(memory: 500) != content(memory: 510))
     }
 
-    @Test func showsMissingReadingsAsMissing() {
-        let empty = MenuBarContent(cpu: nil, memory: nil, network: nil, battery: nil)
-        #expect(empty.cores == nil && empty.memory == nil && empty.up == nil && empty.battery == nil)
+    @Test func showsMissingReadingsAsDashes() {
+        let empty = MenuBarContent(sample: Sample(), recent: [:], choices: MenuBarChoice.standard, labels: .text, colours: .spectrum, isOneColour: false)
+        #expect(empty.parts.map(\.drawing) == [.text("–", widest: "88%"), .text("–", widest: "88%"), .speeds(up: "–", down: "–")])
+    }
+
+    @Test func leavesOutTheBatteryOnAMacWithoutOne() {
+        #expect(content().parts.map(\.metric) == [.cpu, .memory, .network])
+        #expect(content(battery: .init(charge: 1, state: .full, minutesLeft: nil)).parts.last?.metric == .battery)
+    }
+
+    @Test func onlyWarnsAboutLowBatteriesThatAreNotCharging() {
+        #expect(content(battery: .init(charge: 0.2, state: .onBattery, minutesLeft: 30)).hasLowBattery)
+        #expect(!content(battery: .init(charge: 0.2, state: .charging, minutesLeft: 30)).hasLowBattery)
+    }
+
+    /// Every style can be drawn with and without readings.
+    @MainActor @Test(arguments: Metric.allCases) func drawsEveryStyle(metric: Metric) {
+        var sample = Sample()
+        sample.gpu = GPUReading(usage: 0.4, memory: nil)
+        sample.volumes = [Volume(name: "Disk", total: 100, free: 40, purgeable: 0)]
+        sample.battery = BatteryReading(charge: 0.1, state: .onBattery, minutesLeft: nil)
+        let recent = [metric: Array(repeating: Optional(GraphBar(first: 0.3, second: 0.2)), count: 44)]
+        for style in metric.menuBarStyles {
+            for labels in MenuBarLabels.allCases {
+                for (sample, recent) in [(sample, recent), (Sample(), [:])] {
+                    let content = MenuBarContent(sample: sample, recent: recent, choices: [.init(metric: metric, isOn: true, style: style)], labels: labels, colours: .duo, isOneColour: false)
+                    #expect(MenuBarImage(content, dark: true).image().size.width > 4)
+                }
+            }
+        }
+    }
+}
+
+@MainActor
+final class PreferencesTests {
+    /// Tests run at the same time, so each has its own store.
+    private let name = "statics-tests-\(UUID())"
+    private let store: UserDefaults
+
+    init() { store = UserDefaults(suiteName: name)! }
+
+    deinit {
+        store.removePersistentDomain(forName: name)
+        try? FileManager.default.removeItem(at: URL.libraryDirectory.appending(path: "Preferences/\(name).plist"))
+    }
+
+    @Test func startsWithTheDefaults() {
+        let preferences = Preferences(store: store)
+        #expect(preferences.interval == 2)
+        #expect(preferences.menuBar == MenuBarChoice.standard)
+        #expect(preferences.range(.cpu) == .hour)
+        #expect(preferences.range(.battery) == .day)
+        #expect(!preferences.hasSeenWelcome)
+    }
+
+    @Test func remembersChanges() {
+        let preferences = Preferences(store: store)
+        preferences.interval = 5
+        preferences.menuBar.swapAt(0, 1)
+        preferences.menuBar[0].style = .ring
+        preferences.setRange(.sixHours, for: .gpu)
+        let reopened = Preferences(store: store)
+        #expect(reopened.interval == 5)
+        #expect(reopened.menuBar.first == .init(metric: .memory, isOn: true, style: .ring))
+        #expect(reopened.range(.gpu) == .sixHours)
+    }
+
+    @Test func repairsADamagedList() {
+        store.set(Data("[{\"metric\":\"gpu\",\"isOn\":true,\"style\":\"speeds\"}]".utf8), forKey: "menuBar")
+        let preferences = Preferences(store: store)
+        #expect(preferences.menuBar.count == 6)
+        #expect(preferences.menuBar.first == .init(metric: .gpu, isOn: true, style: .percentage))
     }
 }

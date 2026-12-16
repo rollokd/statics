@@ -7,19 +7,27 @@ import SwiftUI
 /// happened (real clicks can't be simulated: macOS handles them outside the app), saves pictures of the dropdown over a moving background, and quits. It only captures our own windows.
 @MainActor
 enum DebugTools {
-    static func run(with app: AppDelegate) {
+    static func run(with app: AppDelegate) -> Bool {
+        if let folder = UserDefaults.standard.string(forKey: "cards") {
+            Task {
+                await cards(app, folder: URL(filePath: folder))
+                NSApp.terminate(nil)
+            }
+            return true
+        }
         if let seconds = UserDefaults.standard.string(forKey: "dump").flatMap(Double.init) {
             Task {
                 await dump(app, for: seconds)
                 NSApp.terminate(nil)
             }
-            return
+            return true
         }
-        guard let folder = UserDefaults.standard.string(forKey: "check") else { return }
+        guard let folder = UserDefaults.standard.string(forKey: "check") else { return false }
         Task {
             await check(app, folder: URL(filePath: folder))
             NSApp.terminate(nil)
         }
+        return true
     }
 
     private static func check(_ app: AppDelegate, folder: URL) async {
@@ -50,7 +58,30 @@ enum DebugTools {
             place(backdrop, under: panel, step: 1); await wait(0.3)
             await capture(panel, backdrop, to: folder.appending(path: "\(name)-2.png"))
         }
-        print("glass frame", panel.frame.insetBy(dx: Layout.shadowMargin, dy: Layout.shadowMargin), "screen", panel.screen?.visibleFrame ?? .zero)
+        print("column", app.dropdown.columnFrame, "window", panel.frame, "screen", panel.screen?.visibleFrame ?? .zero)
+    }
+
+    /// `statics -cards <folder>` opens each card with real readings and saves a picture. `-light YES` uses light mode.
+    private static func cards(_ app: AppDelegate, folder: URL) async {
+        setvbuf(stdout, nil, _IOLBF, 0)
+        await wait(UserDefaults.standard.double(forKey: "warmup") + 1)
+        NSApp.appearance = NSAppearance(named: UserDefaults.standard.bool(forKey: "light") ? .aqua : .darkAqua)
+        app.presenter.open()
+        let panel = NSApp.windows.first { $0 is DropdownPanel }!
+        let backdrop = NSPanel(contentRect: panel.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        backdrop.contentView = NSHostingView(rootView: LinearGradient(colors: [.indigo, .purple, .orange], startPoint: .top, endPoint: .bottom))
+        backdrop.level = .floating
+        backdrop.isReleasedWhenClosed = false
+        backdrop.orderFront(nil)
+        await wait(1)
+        await capture(panel, backdrop, to: folder.appending(path: "column.png"))
+        for metric in app.dropdown.sections {
+            app.dropdown.clicked(metric)
+            await wait(3.5)
+            print(metric.rawValue, app.dropdown.apps.map { $0.map { "\($0.name) \(Format.appUse($0.value, metric))" }.joined(separator: ", ") } ?? "no list")
+            await capture(panel, backdrop, to: folder.appending(path: "\(metric.rawValue).png"))
+        }
+        print(app.dropdown.details, app.dropdown.facts)
     }
 
     /// `statics -dump <seconds>` prints readings as they arrive, to compare with Apple's tools, and how often the menu bar item was redrawn.
@@ -60,14 +91,15 @@ enum DebugTools {
         let live = app.sampling.live, end = ContinuousClock.now + .seconds(seconds)
         while ContinuousClock.now < end {
             await wait(2)
-            print("cpu", live.cpu.map { "user \(Format.percent($0.user)) system \(Format.percent($0.system)) " + $0.cores.map { "\($0.tier):\(Int($0.usage * 100))" }.joined(separator: " ") } ?? "none")
-            print("memory", live.memory.map { "app \(Format.memory($0.app)) wired \(Format.memory($0.wired)) compressed \(Format.memory($0.compressed)) used \(Format.memory($0.used))" } ?? "none")
-            print("network", live.network.map { "\($0.connection.name) down \($0.speed?.down ?? -1) up \($0.speed?.up ?? -1)" } ?? "none")
-            print("battery", live.battery.map(Format.battery) ?? "none", "| redraws", app.menuBarItem.drawCount)
+            print("cpu", live.sample.cpu.map { "user \(Format.percent($0.user)) system \(Format.percent($0.system)) " + $0.cores.map { "\($0.tier):\(Int($0.usage * 100))" }.joined(separator: " ") } ?? "none")
+            print("memory", live.sample.memory.map { "app \(Format.memory($0.app)) wired \(Format.memory($0.wired)) compressed \(Format.memory($0.compressed)) used \(Format.memory($0.used))" } ?? "none")
+            print("gpu", live.sample.gpu.map { "\(Format.percent($0.usage)) memory \(Format.appMemory(Double($0.memory ?? 0)))" } ?? "none", "storage", live.sample.storage.map { "read \(Int($0.read)) write \(Int($0.write))" } ?? "none", live.sample.volumes.map { "\($0.name) \(Format.space($0.free).text) free, \(Format.space($0.purgeable).text) purgeable" })
+            print("network", live.sample.network.map { "\($0.connection.name) down \($0.speed?.down ?? -1) up \($0.speed?.up ?? -1)" } ?? "none")
+            print("battery", live.sample.battery.map(Format.batteryState) ?? "none", "| redraws", app.menuBarItem.drawCount)
         }
         guard let file = UserDefaults.standard.string(forKey: "bar") else { return }
-        let content = MenuBarContent(live), scale: CGFloat = 4
-        let dark = MenuBarImage(dark: true).image(content), light = MenuBarImage(dark: false).image(content)
+        let content = app.menuBarItem.content, scale: CGFloat = 4
+        let dark = MenuBarImage(content, dark: true).image(), light = MenuBarImage(content, dark: false).image()
         let size = NSSize(width: dark.size.width + 24, height: 68)
         let bitmap = NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale), bitsPerSample: 8,

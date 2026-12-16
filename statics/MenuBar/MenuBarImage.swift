@@ -7,14 +7,18 @@ struct MenuBarImage {
     private static let gap: CGFloat = 9
 
     private let dark: Bool
+    private let content: MenuBarContent
+    private let palette: Palette
     private let ink: NSColor
     private let valueFont = NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .medium)
     private let speedFont = NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .medium)
     private let labelFont = NSFont.systemFont(ofSize: 6.5, weight: .bold)
 
     /// - Parameter dark: whether the menu bar is dark, and so needs light text.
-    init(dark: Bool) {
+    init(_ content: MenuBarContent, dark: Bool) {
+        self.content = content
         self.dark = dark
+        palette = Palette(set: content.colours)
         ink = dark ? .white : .black
     }
 
@@ -24,13 +28,8 @@ struct MenuBarImage {
         let draw: (CGFloat) -> Void
     }
 
-    func image(_ content: MenuBarContent) -> NSImage {
-        var pieces = [
-            labelled("CPU", content.cores.map(coreBars) ?? dash()),
-            labelled("MEM", value(content.memory)),
-            labelled("NET", speeds(up: content.up, down: content.down)),
-        ]
-        if let battery = content.battery { pieces.append(self.battery(battery)) }
+    func image() -> NSImage {
+        let pieces = content.parts.isEmpty ? [symbol("chart.bar.fill", size: 13)] : content.parts.map(piece)
         let width = ceil(pieces.reduce(0) { $0 + $1.width } + Self.gap * CGFloat(pieces.count - 1))
         // Drawn once into pixels, so AppKit doesn't run this again each time the menu bar repaints.
         let image = NSImage(size: NSSize(width: width, height: Self.height))
@@ -50,59 +49,134 @@ struct MenuBarImage {
             NSGraphicsContext.restoreGraphicsState()
             image.addRepresentation(bitmap)
         }
+        // In one colour, macOS can tint the image itself to suit the menu bar.
+        image.isTemplate = content.isOneColour && !content.hasLowBattery
         return image
+    }
+
+    private func piece(_ part: MenuBarContent.Part) -> Piece {
+        switch part.drawing {
+        case .cores(let bars): labelled(part.metric, cores(bars))
+        case .graph(let bars): labelled(part.metric, graph(part.metric, bars))
+        case .mirroredGraph(let bars): labelled(part.metric, mirroredGraph(part.metric, bars))
+        case .text(let text, let widest): labelled(part.metric, value(text, widest: widest))
+        case .ring(let share): labelled(part.metric, ring(part.metric, Double(share) / 48))
+        case .level(let height): labelled(part.metric, level(part.metric, height))
+        // The arrows already say what this is, so it needs no icon.
+        case .speeds(let up, let down): content.labels == .text ? labelled(part.metric, speeds(up: up, down: down)) : speeds(up: up, down: down)
+        case .battery(let percent, let charging, let number): battery(percent: percent, charging: charging, number: number)
+        }
     }
 
     // MARK: Parts
 
-    /// The label reads top to bottom, to the left of the part.
-    private func labelled(_ label: String, _ piece: Piece) -> Piece {
-        Piece(width: 9 + piece.width) { x in
-            for (index, letter) in label.enumerated() {
-                let letter = String(letter)
-                text(letter, labelFont, x: x + (6 - width(letter, labelFont)) / 2, middle: 17.5 - CGFloat(index) * 6.5, opacity: 0.75)
+    private func labelled(_ metric: Metric, _ piece: Piece) -> Piece {
+        switch content.labels {
+        case .none: return piece
+        case .icons:
+            let icon = symbol(metric.symbol, size: 12)
+            return Piece(width: icon.width + 4 + piece.width) { x in
+                icon.draw(x)
+                piece.draw(x + icon.width + 4)
             }
-            piece.draw(x + 9)
+        case .text:
+            // Reads top to bottom, to the left of the part.
+            return Piece(width: 9 + piece.width) { x in
+                for (index, letter) in metric.shortName.enumerated() {
+                    let letter = String(letter)
+                    text(letter, labelFont, x: x + (6 - width(letter, labelFont)) / 2, middle: 17.5 - CGFloat(index) * 6.5, opacity: 0.75)
+                }
+                piece.draw(x + 9)
+            }
         }
     }
 
-    private func value(_ value: String?) -> Piece {
-        guard let value else { return dash() }
-        return Piece(width: width("88%", valueFont)) { x in text(value, valueFont, x: x, middle: Self.height / 2) }
+    private func symbol(_ name: String, size: CGFloat, weight: NSFont.Weight = .medium, colour: NSColor? = nil) -> Piece {
+        let style = NSImage.SymbolConfiguration(pointSize: size, weight: weight).applying(.init(paletteColors: [colour ?? ink]))
+        guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(style) else { return Piece(width: 0) { _ in } }
+        return Piece(width: image.size.width) { x in
+            image.draw(in: NSRect(x: x, y: (Self.height - image.size.height) / 2, width: image.size.width, height: image.size.height))
+        }
     }
 
-    private func dash() -> Piece {
-        Piece(width: width("88%", valueFont)) { x in text("–", valueFont, x: x, middle: Self.height / 2) }
+    private func value(_ value: String, widest: String) -> Piece {
+        Piece(width: max(width(widest, valueFont), width(value, valueFont))) { x in text(value, valueFont, x: x, middle: Self.height / 2) }
     }
 
-    /// One bar per core, in an outlined box with a faint fill.
-    private func coreBars(_ bars: [MenuBarContent.Bar]) -> Piece {
-        let bar: CGFloat = 3, space: CGFloat = 1, padding: CGFloat = 2.5, boxHeight = MenuBarContent.barHeight + 5
-        let boxWidth = CGFloat(bars.count) * (bar + space) - space + padding * 2
-        return Piece(width: boxWidth) { x in
-            let box = NSRect(x: x, y: (Self.height - boxHeight) / 2, width: boxWidth, height: boxHeight)
+    /// Every graph sits in one outlined box with a faint fill. Draws its contents from the box's inner corner.
+    private func boxed(_ width: CGFloat, _ draw: @escaping (NSPoint) -> Void) -> Piece {
+        let padding: CGFloat = 2.5, boxHeight = MenuBarContent.barHeight + padding * 2
+        return Piece(width: width + padding * 2) { x in
+            let box = NSRect(x: x, y: (Self.height - boxHeight) / 2, width: width + padding * 2, height: boxHeight)
             fill(box, ink.withAlphaComponent(0.22), radius: 4)
             let outline = NSBezierPath(roundedRect: box.insetBy(dx: 0.5, dy: 0.5), xRadius: 3.5, yRadius: 3.5)
             ink.withAlphaComponent(0.6).setStroke()
             outline.stroke()
+            draw(NSPoint(x: box.minX + padding, y: box.minY + padding))
+        }
+    }
+
+    /// One bar per core, coloured by its kind.
+    private func cores(_ bars: [MenuBarContent.Bar]) -> Piece {
+        let bar: CGFloat = 3, step: CGFloat = 4
+        return boxed(CGFloat(bars.count) * step - 1) { corner in
             for (index, value) in bars.enumerated() {
-                let left = x + padding + CGFloat(index) * (bar + space)
-                fill(NSRect(x: left, y: box.minY + padding, width: bar, height: CGFloat(value.halfPoints) / 2), lifted(Palette.colour(value.role, dark: dark)), radius: 0.8)
+                let colour = content.isOneColour ? ink.withAlphaComponent(value.role == .efficiency ? 0.6 : 1) : lifted(palette.colour(value.role, dark: dark))
+                fill(NSRect(x: corner.x + CGFloat(index) * step, y: corner.y, width: bar, height: CGFloat(value.halfPoints) / 2), colour, radius: 0.8)
             }
         }
     }
 
+    private static let graphStep: CGFloat = 2.5
+    private static let graphWidth = CGFloat(MenuBarContent.graphBars) * graphStep - 0.7
+
+    private func graph(_ metric: Metric, _ bars: [Int?]) -> Piece {
+        boxed(Self.graphWidth) { corner in
+            for (index, height) in bars.enumerated() {
+                guard let height else { continue }
+                fill(NSRect(x: corner.x + CGFloat(index) * Self.graphStep, y: corner.y, width: 1.8, height: CGFloat(height) / 2), accent(metric), radius: 0.5)
+            }
+        }
+    }
+
+    private func mirroredGraph(_ metric: Metric, _ bars: [MenuBarContent.Pair?]) -> Piece {
+        boxed(Self.graphWidth) { corner in
+            let middle = corner.y + MenuBarContent.barHeight / 2
+            for (index, pair) in bars.enumerated() {
+                guard let pair else { continue }
+                let x = corner.x + CGFloat(index) * Self.graphStep, up = CGFloat(pair.up) / 2, down = CGFloat(pair.down) / 2
+                fill(NSRect(x: x, y: middle + 0.3, width: 1.8, height: up), ink.withAlphaComponent(0.7), radius: 0.5)
+                fill(NSRect(x: x, y: middle - 0.3 - down, width: 1.8, height: down), accent(metric), radius: 0.5)
+            }
+        }
+    }
+
+    private func ring(_ metric: Metric, _ share: Double) -> Piece {
+        Piece(width: 16) { x in
+            for (share, colour, cap) in [(1, ink.withAlphaComponent(0.25), .butt), (share, accent(metric), .round)] as [(Double, NSColor, NSBezierPath.LineCapStyle)] {
+                let path = NSBezierPath()
+                path.lineWidth = 3
+                path.lineCapStyle = cap
+                path.appendArc(withCenter: NSPoint(x: x + 8, y: Self.height / 2), radius: 6.5, startAngle: 90, endAngle: 90 - 359.9 * share, clockwise: true)
+                colour.setStroke()
+                path.stroke()
+            }
+        }
+    }
+
+    private func level(_ metric: Metric, _ halfPoints: Int) -> Piece {
+        boxed(5) { corner in fill(NSRect(x: corner.x, y: corner.y, width: 5, height: CGFloat(halfPoints) / 2), accent(metric), radius: 1.5) }
+    }
+
     /// Upload above download, right-aligned in a fixed width so the item doesn't jump.
-    private func speeds(up: String?, down: String?) -> Piece {
+    private func speeds(up: String, down: String) -> Piece {
         let wide = width("88.8 MB/s", speedFont) + 12
         return Piece(width: wide) { x in
-            let lines = [(up, "arrow.up", ink, 16.2), (down, "arrow.down", lifted(Palette.colour(.network, dark: dark)), 5.8)] as [(String?, String, NSColor, CGFloat)]
-            for (value, symbol, colour, middle) in lines {
+            for (value, name, colour, middle) in [(up, "arrow.up", ink, 16.2), (down, "arrow.down", accent(.network), 5.8)] as [(String, String, NSColor, CGFloat)] {
                 let style = NSImage.SymbolConfiguration(pointSize: 7, weight: .bold).applying(.init(paletteColors: [colour]))
-                if let arrow = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(style) {
+                if let arrow = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(style) {
                     arrow.draw(in: NSRect(x: x, y: middle - arrow.size.height / 2, width: arrow.size.width, height: arrow.size.height))
                 }
-                let value = value ?? "–"
                 text(value, speedFont, x: x + wide - width(value, speedFont), middle: middle)
             }
         }
@@ -110,12 +184,13 @@ struct MenuBarImage {
 
     /// Follows the macOS 27 battery, drawn by eye with no Apple artwork.
     /// The low look is a guess, with the number in plain ink because a cut-out was hard to read.
-    private func battery(_ battery: MenuBarContent.Battery) -> Piece {
+    private func battery(percent: Int, charging: Bool, number showsNumber: Bool) -> Piece {
+        let isLow = percent <= 20 && !charging
         let bodyWidth: CGFloat = 23, bodyHeight: CGFloat = 12
         return Piece(width: bodyWidth + 2.8) { x in
             guard let context = NSGraphicsContext.current?.cgContext else { return }
             let body = NSRect(x: x, y: (Self.height - bodyHeight) / 2, width: bodyWidth, height: bodyHeight)
-            let colour = battery.isLow ? NSColor.systemRed : ink
+            let colour = isLow ? NSColor.systemRed : ink
             context.beginTransparencyLayer(auxiliaryInfo: nil)
             let shape = NSBezierPath(roundedRect: body, xRadius: 3.8, yRadius: 3.8)
             colour.withAlphaComponent(0.42).setFill()
@@ -124,18 +199,18 @@ struct MenuBarImage {
             shape.addClip()
             context.setBlendMode(.copy)
             colour.setFill()
-            context.fill(NSRect(x: x, y: body.minY, width: bodyWidth * CGFloat(battery.percent) / 100, height: bodyHeight))
+            context.fill(NSRect(x: x, y: body.minY, width: bodyWidth * CGFloat(percent) / 100, height: bodyHeight))
             context.restoreGState()
 
             // The number and bolt are cut out of the body.
-            if !battery.isLow { context.setBlendMode(.destinationOut) }
-            let font = NSFont.systemFont(ofSize: battery.percent >= 100 ? 9 : 10.4, weight: .semibold)
-            let number = "\(battery.percent)", numberWidth = (number as NSString).size(withAttributes: [.font: font]).width
-            let left = x + (bodyWidth - numberWidth - (battery.charging ? 4.3 : 0)) / 2
+            if !isLow { context.setBlendMode(.destinationOut) }
+            let font = NSFont.systemFont(ofSize: percent >= 100 ? 9 : 10.4, weight: .semibold)
+            let number = showsNumber ? "\(percent)" : "", numberWidth = (number as NSString).size(withAttributes: [.font: font]).width
+            let left = x + (bodyWidth - numberWidth - (charging ? 4.3 : 0)) / 2
             (number as NSString).draw(
                 at: NSPoint(x: left, y: 10.6 - font.capHeight / 2 + font.descender),
-                withAttributes: [.font: font, .foregroundColor: battery.isLow ? ink : .black])
-            if battery.charging { bolt(x: left + numberWidth + 0.1) }
+                withAttributes: [.font: font, .foregroundColor: isLow ? ink : .black])
+            if charging { bolt(x: left + numberWidth + 0.1) }
             context.endTransparencyLayer()
 
             let cap = NSBezierPath()
@@ -162,6 +237,8 @@ struct MenuBarImage {
     }
 
     // MARK: Drawing helpers
+
+    private func accent(_ metric: Metric) -> NSColor { content.isOneColour ? ink : lifted(palette.colour(metric, dark: dark)) }
 
     /// Colours are lifted a little on a dark menu bar, so bars stand out from the box's fill.
     private func lifted(_ colour: NSColor) -> NSColor { dark ? colour.blended(withFraction: 0.28, of: .white) ?? colour : colour }
