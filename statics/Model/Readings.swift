@@ -24,12 +24,23 @@ struct CPUReading: Sendable, Equatable {
     var total: Double { min(1, user + system) }
 }
 
+struct GPUReading: Sendable, Equatable {
+    /// 0 to 1.
+    let usage: Double
+    /// Bytes of the Mac's memory in use by the GPU.
+    let memory: UInt64?
+}
+
 /// Bytes.
 struct MemoryReading: Sendable, Equatable {
     let app: UInt64
     let wired: UInt64
     let compressed: UInt64
     let total: UInt64
+    var cached: UInt64 = 0
+    var swap: UInt64?
+    /// 0 to 1, the figure behind Activity Monitor's pressure graph.
+    var pressure: Double?
 
     var used: UInt64 { min(total, app + wired + compressed) }
     /// Includes cached files that macOS can reclaim.
@@ -72,4 +83,22 @@ struct BatteryReading: Sendable, Equatable {
     let state: State
     /// Minutes until empty, or until full while charging. Nil while macOS is working it out.
     let minutesLeft: Int?
+}
+
+struct StorageSpeed: Sendable, Equatable {
+    /// Bytes a second.
+    let read: Double
+    let write: Double
+}
+
+/// Bytes.
+struct Volume: Sendable, Equatable {
+    let name: String
+    let total: Int64
+    /// Includes purgeable space, which macOS clears when it is needed.
+    let free: Int64
+    let purgeable: Int64
+
+    var used: Int64 { total - free }
+    var usedShare: Double { total == 0 ? 0 : Double(used) / Double(total) }
 }

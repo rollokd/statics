@@ -143,6 +143,7 @@
 				ENABLE_APP_SANDBOX = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_LSUIElement = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "statics/Readers/Private/DriveHealth.h";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				PRODUCT_BUNDLE_IDENTIFIER = com.rollokd.statics;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -160,6 +161,7 @@
 				ENABLE_APP_SANDBOX = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_LSUIElement = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "statics/Readers/Private/DriveHealth.h";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				PRODUCT_BUNDLE_IDENTIFIER = com.rollokd.statics;
 				PRODUCT_NAME = "$(TARGET_NAME)";

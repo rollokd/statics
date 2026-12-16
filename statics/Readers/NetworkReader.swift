@@ -15,6 +15,9 @@ struct NetworkReader {
     private let path = PathWatcher()
     private var last: Count?
 
+    /// The interface being measured, such as "en0".
+    var interface: String? { path.current.interface }
+
     /// Forget the last count, so the next reading doesn't average over a sleep.
     mutating func reset() { last = nil }
 
@@ -36,14 +39,22 @@ struct NetworkReader {
         return .init(down: Double(new.down - old.down) / seconds, up: Double(new.up - old.up) / seconds)
     }
 
-    /// Uses `IFMIB_IFDATA`. The better known `NET_RT_IFLIST2` wraps at 4 GiB for third-party apps.
+    /// In megabits a second, for wired connections.
+    static func linkSpeed(interface: String) -> Double? {
+        data(interface: interface).flatMap { $0.ifi_baudrate > 0 ? Double($0.ifi_baudrate) / 1e6 : nil }
+    }
+
     private static func bytes(interface: String) -> (down: UInt64, up: UInt64)? {
+        data(interface: interface).map { ($0.ifi_ibytes, $0.ifi_obytes) }
+    }
+
+    /// Uses `IFMIB_IFDATA`. The better known `NET_RT_IFLIST2` wraps at 4 GiB for third-party apps.
+    private static func data(interface: String) -> if_data64? {
         let index = if_nametoindex(interface)
         guard index != 0 else { return nil }
         var mib = [CTL_NET, PF_LINK, NETLINK_GENERIC, IFMIB_IFDATA, Int32(index), IFDATA_GENERAL]
         var data = ifmibdata(), size = MemoryLayout<ifmibdata>.size
-        guard sysctl(&mib, UInt32(mib.count), &data, &size, nil, 0) == 0 else { return nil }
-        return (data.ifmd_data.ifi_ibytes, data.ifmd_data.ifi_obytes)
+        return sysctl(&mib, UInt32(mib.count), &data, &size, nil, 0) == 0 ? data.ifmd_data : nil
     }
 }
 

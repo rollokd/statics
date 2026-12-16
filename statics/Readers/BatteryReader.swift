@@ -34,6 +34,37 @@ struct BatteryReader {
     }
 }
 
+/// Battery details that only exist in undocumented places, so each one can be missing.
+enum BatteryDetailsReader {
+    /// °C, of the battery pack. The key moved in macOS 27, so both places are tried.
+    static func temperature() -> Double? {
+        var hundredths: Int?
+        Registry.each("AppleSmartBattery") { hundredths = Registry.property($0, "Temperature") }
+        if hundredths == nil {
+            Registry.each("AppleSmartBatteryPack") { pack in
+                hundredths = Registry.property(pack, "BatteryData", as: [String: Any].self)?["Temperature"] as? Int
+            }
+        }
+        return hundredths.flatMap { $0 > 0 ? Double($0) / 100 : nil }
+    }
+
+    static func cycles() -> Int? {
+        var cycles: Int?
+        Registry.each("AppleSmartBattery") { cycles = Registry.property($0, "CycleCount") }
+        return cycles
+    }
+
+    /// 0 to 1, the same figure as System Information. Our own sum from the raw capacities came out up to 3 points different.
+    static func health() async -> Double? {
+        await Shell.run("/usr/sbin/system_profiler", ["SPPowerDataType", "-json"]).flatMap(health(fromReport:))
+    }
+
+    static func health(fromReport report: String) -> Double? {
+        guard let match = report.firstMatch(of: /"sppower_battery_health_maximum_capacity"\s*:\s*"(\d+)\s*%"/) else { return nil }
+        return Double(match.1).map { $0 / 100 }
+    }
+}
+
 /// Calls back on the main thread whenever macOS reports a battery or charger change.
 @MainActor
 final class BatteryWatcher {

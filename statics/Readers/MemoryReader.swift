@@ -16,10 +16,16 @@ struct MemoryReader {
             $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { host_statistics64(host, HOST_VM_INFO64, $0, &count) }
         }
         guard result == KERN_SUCCESS else { return nil }
-        return Self.reading(
+        var reading = Self.reading(
             internalPages: UInt64(stats.internal_page_count), purgeable: UInt64(stats.purgeable_count),
             wired: UInt64(stats.wire_count), compressed: UInt64(stats.compressor_page_count),
             pageSize: UInt64(pageSize), total: total)
+        reading.cached = (UInt64(stats.external_page_count) + UInt64(stats.purgeable_count)) * UInt64(pageSize)
+        var swap = xsw_usage(), swapSize = MemoryLayout<xsw_usage>.size
+        if sysctlbyname("vm.swapusage", &swap, &swapSize, nil, 0) == 0 { reading.swap = swap.xsu_used }
+        var level: Int32 = 0, levelSize = MemoryLayout<Int32>.size
+        if sysctlbyname("kern.memorystatus_level", &level, &levelSize, nil, 0) == 0 { reading.pressure = 1 - Double(level) / 100 }
+        return reading
     }
 
     static func reading(

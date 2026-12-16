@@ -1,5 +1,5 @@
-/// The six things statics tracks, in their default dropdown order.
-enum Metric: String, CaseIterable, Identifiable {
+/// The six things statics measures, in their default order in the dropdown.
+enum Metric: String, CaseIterable, Identifiable, Sendable, Codable {
     case cpu, gpu, memory, network, storage, battery
 
     var id: Self { self }
@@ -12,6 +12,18 @@ enum Metric: String, CaseIterable, Identifiable {
         case .network: "Network"
         case .storage: "Storage"
         case .battery: "Battery"
+        }
+    }
+
+    /// The label in the menu bar. The battery never has one.
+    var shortName: String {
+        switch self {
+        case .cpu: "CPU"
+        case .gpu: "GPU"
+        case .memory: "MEM"
+        case .network: "NET"
+        case .storage: "SSD"
+        case .battery: ""
         }
     }
 
