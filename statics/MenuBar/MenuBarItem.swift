@@ -10,6 +10,8 @@ final class MenuBarItem: NSObject {
     private let menu: AppMenu
     /// Called on a left click on macOS 26. On macOS 27 the system starts a session instead.
     var onClick: () -> Void = {}
+    /// Called before a right-click opens the menu, so the dropdown gets out of the way.
+    var willOpenMenu: () -> Void = {}
 
     init(menu: AppMenu) {
         self.menu = menu
@@ -29,6 +31,8 @@ final class MenuBarItem: NSObject {
 
     @objc private func clicked(_ button: NSStatusBarButton) {
         log.debug("action, event type \(NSApp.currentEvent?.type.rawValue ?? 0)")
-        if NSApp.currentEvent?.type == .rightMouseUp { menu.popUp(below: button) } else { onClick() }
+        guard NSApp.currentEvent?.type == .rightMouseUp else { return onClick() }
+        willOpenMenu()
+        menu.popUp(below: button)
     }
 }

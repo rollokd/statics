@@ -12,6 +12,9 @@ final class PanelPresenter: NSObject {
     private let panel: DropdownPanel
     private let fittingSize: (CGSize) -> CGSize
     private var monitors: [Any] = []
+    private var reopen = ReopenGuard()
+    /// When the dropdown opened, so the release of the opening click doesn't close it.
+    private var shownAt: TimeInterval = 0
 
     var isOpen: Bool { panel.isVisible }
 
@@ -58,7 +61,8 @@ final class PanelPresenter: NSObject {
         let frame = Placement.windowFrame(glass: fittingSize(space), item: itemFrame, visibleFrame: screen.visibleFrame)
         panel.setFrame(frame, display: true)
         panel.makeKeyAndOrderFront(nil)
-        watchForOutsideClicks()
+        shownAt = ProcessInfo.processInfo.systemUptime
+        watchForClicks()
         log.debug("shown, has keyboard: \(self.panel.isKeyWindow)")
     }
 
@@ -69,25 +73,37 @@ final class PanelPresenter: NSObject {
         log.debug("hidden")
     }
 
-    private func watchForOutsideClicks() {
-        let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
-        // Clicks in other apps.
-        if let monitor = NSEvent.addGlobalMonitorForEvents(matching: clicks, handler: { [weak self] _ in
-            MainActor.assumeIsolated { self?.closeUnlessOnItem() }
+    private func watchForClicks() {
+        let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .leftMouseUp, .rightMouseDown, .otherMouseDown]
+        // Clicks in other apps, and in the menu bar on macOS 27.
+        if let monitor = NSEvent.addGlobalMonitorForEvents(matching: clicks, handler: { [weak self] event in
+            MainActor.assumeIsolated { self?.clickedOutside(event.type) }
         }) { monitors.append(monitor) }
-        // Clicks in our other windows.
+        // Clicks in our other windows. Menus open at the same level as the dropdown and must not close it.
         if let monitor = NSEvent.addLocalMonitorForEvents(matching: clicks, handler: { [weak self] event in
             MainActor.assumeIsolated {
-                if let self, event.window !== self.panel, event.window?.level != .popUpMenu { self.closeUnlessOnItem() }
+                if let self, event.window !== self.panel, event.window?.level != .popUpMenu { self.clickedOutside(event.type) }
             }
             return event
         }) { monitors.append(monitor) }
     }
 
-    /// A click on the menu bar item already closes the dropdown. Closing it here too would make that click reopen it.
-    private func closeUnlessOnItem() {
-        if let frame = item.button?.window?.frame, frame.contains(NSEvent.mouseLocation) { return }
-        log.debug("closing after an outside click")
+    private func clickedOutside(_ type: NSEvent.EventType) {
+        if let frame = item.button?.window?.frame, frame.contains(NSEvent.mouseLocation) {
+            clickedItem(type)
+        } else if type != .leftMouseUp {
+            log.debug("closing after an outside click")
+            close()
+        }
+    }
+
+    /// macOS 27 doesn't report a second click on the item while a session is running, so close the dropdown here.
+    /// Waiting for the button's release keeps the press from starting a new session.
+    /// On macOS 26 the item's own action closes it.
+    private func clickedItem(_ type: NSEvent.EventType) {
+        log.debug("item clicked while open, event type \(type.rawValue)")
+        guard #available(macOS 27, *), type == .leftMouseUp, shownAt + ReopenGuard.window < ProcessInfo.processInfo.systemUptime else { return }
+        reopen.itemClickClosed(at: ProcessInfo.processInfo.systemUptime)
         close()
     }
 }
@@ -96,8 +112,9 @@ final class PanelPresenter: NSObject {
 extension PanelPresenter: @MainActor NSStatusItemExpandedInterfaceDelegate {
     func statusItem(_ statusItem: NSStatusItem, didBegin expandedInterfaceSession: NSStatusItemExpandedInterfaceSession) {
         log.debug("session began")
-        guard isOpen else { return show() }
-        // Already open without a session, so this click means close. Cancel once the session has finished starting.
+        let sameClick = reopen.blocksOpening(at: ProcessInfo.processInfo.systemUptime)
+        guard isOpen || sameClick else { return show() }
+        // Already open without a session, or just closed by this click: either way the click means close. Cancel once the session has finished starting.
         DispatchQueue.main.async { expandedInterfaceSession.cancel() }
     }
 

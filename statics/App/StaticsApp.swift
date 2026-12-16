@@ -29,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return CGSize(width: size.width - margin, height: size.height - margin)
         }
         menuBarItem.onClick = { [weak self] in self?.presenter.toggle() }
+        menuBarItem.willOpenMenu = { [weak self] in self?.presenter.close() }
         menu.willOpenWindow = { [weak self] in self?.presenter.close() }
         #if DEBUG
         DebugTools.run(with: self)
