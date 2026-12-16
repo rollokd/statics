@@ -17,6 +17,8 @@ final class PanelPresenter: NSObject {
     private var itemPressed = false
 
     var isOpen: Bool { panel.isVisible }
+    /// Called with true just before the dropdown shows, and with false after it hides.
+    var onVisibilityChange: (Bool) -> Void = { _ in }
 
     /// - Parameter fittingSize: the size the glass wants, given the most space it may use.
     init(item: NSStatusItem, panel: DropdownPanel, fittingSize: @escaping (CGSize) -> CGSize) {
@@ -56,6 +58,7 @@ final class PanelPresenter: NSObject {
     private func show() {
         guard !isOpen, let button = item.button, let itemWindow = button.window,
               let screen = itemWindow.screen ?? NSScreen.main else { return }
+        onVisibilityChange(true)
         let itemFrame = itemWindow.convertToScreen(button.convert(button.bounds, to: nil))
         let space = CGSize(width: screen.visibleFrame.width, height: Placement.maximumHeight(visibleFrame: screen.visibleFrame))
         let frame = Placement.windowFrame(glass: fittingSize(space), item: itemFrame, visibleFrame: screen.visibleFrame)
@@ -70,6 +73,7 @@ final class PanelPresenter: NSObject {
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
         panel.orderOut(nil)
+        onVisibilityChange(false)
         log.debug("hidden")
     }
 

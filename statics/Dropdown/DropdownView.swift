@@ -1,8 +1,15 @@
 import SwiftUI
 
+@MainActor @Observable
+final class DropdownState {
+    var isOpen = false
+}
+
 /// The column of six metrics on one sheet of glass, with the gear below them.
 struct DropdownView: View {
     let menu: AppMenu
+    let live: LiveReadings
+    let state: DropdownState
 
     var body: some View {
         VStack(spacing: Layout.gap) {
@@ -22,29 +29,46 @@ struct DropdownView: View {
 
     private var sections: some View {
         VStack(spacing: Layout.gap) {
-            ForEach(Metric.allCases) { MetricSection(metric: $0) }
+            ForEach(Metric.allCases.filter { $0 != .battery || live.battery != nil }) { MetricSection(metric: $0, live: live, state: state) }
         }
     }
 }
 
-/// Shows a dash until readings arrive in step 2 of the build order. Never shows made-up numbers.
+/// One metric. GPU and storage show a dash until step 3 of the build order.
 private struct MetricSection: View {
     let metric: Metric
+    let live: LiveReadings
+    let state: DropdownState
 
     var body: some View {
+        // Reads nothing while closed, so new readings don't cost any drawing.
+        let value = state.isOpen ? value : nil
         HStack(spacing: 5) {
             Image(systemName: metric.symbol)
                 .font(.system(size: 10, weight: .semibold))
                 .frame(width: 14, height: 14)
             Text(metric.name).font(.system(size: 12, weight: .semibold))
             Spacer(minLength: 4)
-            Text("–").font(.system(size: 11, weight: .medium))
+            Text(value ?? "–").font(.system(size: 11, weight: .medium)).monospacedDigit()
         }
         .foregroundStyle(.secondary)
+        .lineLimit(1)
         .padding(Layout.sectionPadding)
         .sectionFill()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(metric.name), no reading")
+        .accessibilityLabel("\(metric.name), \(value ?? "no reading")")
+    }
+
+    private var value: String? {
+        switch metric {
+        case .cpu: live.cpu.map { Format.percent($0.total) }
+        case .memory: live.memory.map { "\(Format.memory($0.used)) of \(Format.wholeMemory($0.total))" }
+        case .network: live.network.map { network in
+            network.speed.map { "↓ \(Format.speed($0.down))   ↑ \(Format.speed($0.up))" } ?? network.connection.name
+        }
+        case .battery: live.battery.map(Format.battery)
+        case .gpu, .storage: nil
+        }
     }
 }
 

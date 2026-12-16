@@ -1,0 +1,181 @@
+import AppKit
+
+/// Draws the menu bar item as one image. Sizes are in points, with y going up.
+@MainActor
+struct MenuBarImage {
+    private static let height: CGFloat = 22
+    private static let gap: CGFloat = 9
+
+    private let dark: Bool
+    private let ink: NSColor
+    private let valueFont = NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .medium)
+    private let speedFont = NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .medium)
+    private let labelFont = NSFont.systemFont(ofSize: 6.5, weight: .bold)
+
+    /// - Parameter dark: whether the menu bar is dark, and so needs light text.
+    init(dark: Bool) {
+        self.dark = dark
+        ink = dark ? .white : .black
+    }
+
+    /// One drawn part: its width, and how to draw it with its left edge at x.
+    private struct Piece {
+        let width: CGFloat
+        let draw: (CGFloat) -> Void
+    }
+
+    func image(_ content: MenuBarContent) -> NSImage {
+        var pieces = [
+            labelled("CPU", content.cores.map(coreBars) ?? dash()),
+            labelled("MEM", value(content.memory)),
+            labelled("NET", speeds(up: content.up, down: content.down)),
+        ]
+        if let battery = content.battery { pieces.append(self.battery(battery)) }
+        let width = ceil(pieces.reduce(0) { $0 + $1.width } + Self.gap * CGFloat(pieces.count - 1))
+        // Drawn once into pixels, so AppKit doesn't run this again each time the menu bar repaints.
+        let image = NSImage(size: NSSize(width: width, height: Self.height))
+        for scale in [1, 2] as [CGFloat] {
+            guard let bitmap = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: Int(width * scale), pixelsHigh: Int(Self.height * scale), bitsPerSample: 8,
+                samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)?
+                .retagging(with: .sRGB) else { continue }
+            bitmap.size = image.size
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+            var x: CGFloat = 0
+            for piece in pieces {
+                piece.draw(x)
+                x += piece.width + Self.gap
+            }
+            NSGraphicsContext.restoreGraphicsState()
+            image.addRepresentation(bitmap)
+        }
+        return image
+    }
+
+    // MARK: Parts
+
+    /// The label reads top to bottom, to the left of the part.
+    private func labelled(_ label: String, _ piece: Piece) -> Piece {
+        Piece(width: 9 + piece.width) { x in
+            for (index, letter) in label.enumerated() {
+                let letter = String(letter)
+                text(letter, labelFont, x: x + (6 - width(letter, labelFont)) / 2, middle: 17.5 - CGFloat(index) * 6.5, opacity: 0.75)
+            }
+            piece.draw(x + 9)
+        }
+    }
+
+    private func value(_ value: String?) -> Piece {
+        guard let value else { return dash() }
+        return Piece(width: width("88%", valueFont)) { x in text(value, valueFont, x: x, middle: Self.height / 2) }
+    }
+
+    private func dash() -> Piece {
+        Piece(width: width("88%", valueFont)) { x in text("–", valueFont, x: x, middle: Self.height / 2) }
+    }
+
+    /// One bar per core, in an outlined box with a faint fill.
+    private func coreBars(_ bars: [MenuBarContent.Bar]) -> Piece {
+        let bar: CGFloat = 3, space: CGFloat = 1, padding: CGFloat = 2.5, boxHeight = MenuBarContent.barHeight + 5
+        let boxWidth = CGFloat(bars.count) * (bar + space) - space + padding * 2
+        return Piece(width: boxWidth) { x in
+            let box = NSRect(x: x, y: (Self.height - boxHeight) / 2, width: boxWidth, height: boxHeight)
+            fill(box, ink.withAlphaComponent(0.22), radius: 4)
+            let outline = NSBezierPath(roundedRect: box.insetBy(dx: 0.5, dy: 0.5), xRadius: 3.5, yRadius: 3.5)
+            ink.withAlphaComponent(0.6).setStroke()
+            outline.stroke()
+            for (index, value) in bars.enumerated() {
+                let left = x + padding + CGFloat(index) * (bar + space)
+                fill(NSRect(x: left, y: box.minY + padding, width: bar, height: CGFloat(value.halfPoints) / 2), lifted(Palette.colour(value.role, dark: dark)), radius: 0.8)
+            }
+        }
+    }
+
+    /// Upload above download, right-aligned in a fixed width so the item doesn't jump.
+    private func speeds(up: String?, down: String?) -> Piece {
+        let wide = width("88.8 MB/s", speedFont) + 12
+        return Piece(width: wide) { x in
+            let lines = [(up, "arrow.up", ink, 16.2), (down, "arrow.down", lifted(Palette.colour(.network, dark: dark)), 5.8)] as [(String?, String, NSColor, CGFloat)]
+            for (value, symbol, colour, middle) in lines {
+                let style = NSImage.SymbolConfiguration(pointSize: 7, weight: .bold).applying(.init(paletteColors: [colour]))
+                if let arrow = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(style) {
+                    arrow.draw(in: NSRect(x: x, y: middle - arrow.size.height / 2, width: arrow.size.width, height: arrow.size.height))
+                }
+                let value = value ?? "–"
+                text(value, speedFont, x: x + wide - width(value, speedFont), middle: middle)
+            }
+        }
+    }
+
+    /// Follows the macOS 27 battery, drawn by eye with no Apple artwork.
+    /// The low look is a guess, with the number in plain ink because a cut-out was hard to read.
+    private func battery(_ battery: MenuBarContent.Battery) -> Piece {
+        let bodyWidth: CGFloat = 23, bodyHeight: CGFloat = 12
+        return Piece(width: bodyWidth + 2.8) { x in
+            guard let context = NSGraphicsContext.current?.cgContext else { return }
+            let body = NSRect(x: x, y: (Self.height - bodyHeight) / 2, width: bodyWidth, height: bodyHeight)
+            let colour = battery.isLow ? NSColor.systemRed : ink
+            context.beginTransparencyLayer(auxiliaryInfo: nil)
+            let shape = NSBezierPath(roundedRect: body, xRadius: 3.8, yRadius: 3.8)
+            colour.withAlphaComponent(0.42).setFill()
+            shape.fill()
+            context.saveGState()
+            shape.addClip()
+            context.setBlendMode(.copy)
+            colour.setFill()
+            context.fill(NSRect(x: x, y: body.minY, width: bodyWidth * CGFloat(battery.percent) / 100, height: bodyHeight))
+            context.restoreGState()
+
+            // The number and bolt are cut out of the body.
+            if !battery.isLow { context.setBlendMode(.destinationOut) }
+            let font = NSFont.systemFont(ofSize: battery.percent >= 100 ? 9 : 10.4, weight: .semibold)
+            let number = "\(battery.percent)", numberWidth = (number as NSString).size(withAttributes: [.font: font]).width
+            let left = x + (bodyWidth - numberWidth - (battery.charging ? 4.3 : 0)) / 2
+            (number as NSString).draw(
+                at: NSPoint(x: left, y: 10.6 - font.capHeight / 2 + font.descender),
+                withAttributes: [.font: font, .foregroundColor: battery.isLow ? ink : .black])
+            if battery.charging { bolt(x: left + numberWidth + 0.1) }
+            context.endTransparencyLayer()
+
+            let cap = NSBezierPath()
+            cap.appendArc(withCenter: NSPoint(x: x + bodyWidth + 0.5, y: Self.height / 2), radius: 2.3, startAngle: -70, endAngle: 70)
+            cap.close()
+            ink.withAlphaComponent(0.5).setFill()
+            cap.fill()
+        }
+    }
+
+    private func bolt(x: CGFloat) {
+        let points: [(CGFloat, CGFloat)] = [(3.55, 7.7), (0, 3.4), (2.1, 3.4), (1.2, 0), (4.5, 4.6), (2.5, 4.6)]
+        let path = NSBezierPath()
+        for (index, point) in points.enumerated() {
+            let place = NSPoint(x: x + point.0, y: Self.height / 2 - 3.85 + point.1)
+            if index == 0 { path.move(to: place) } else { path.line(to: place) }
+        }
+        path.close()
+        path.lineWidth = 0.5
+        path.lineJoinStyle = .round
+        NSColor.black.set()
+        path.fill()
+        path.stroke()
+    }
+
+    // MARK: Drawing helpers
+
+    /// Colours are lifted a little on a dark menu bar, so bars stand out from the box's fill.
+    private func lifted(_ colour: NSColor) -> NSColor { dark ? colour.blended(withFraction: 0.28, of: .white) ?? colour : colour }
+
+    private func fill(_ rect: NSRect, _ colour: NSColor, radius: CGFloat) {
+        colour.setFill()
+        NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+    }
+
+    private func width(_ text: String, _ font: NSFont) -> CGFloat { ceil((text as NSString).size(withAttributes: [.font: font]).width) }
+
+    private func text(_ text: String, _ font: NSFont, x: CGFloat, middle: CGFloat, opacity: CGFloat = 1) {
+        (text as NSString).draw(
+            at: NSPoint(x: x, y: middle - font.capHeight / 2 + font.descender),
+            withAttributes: [.font: font, .foregroundColor: ink.withAlphaComponent(opacity)])
+    }
+}
