@@ -10,23 +10,20 @@ private let log = Logger(subsystem: "com.rollokd.statics", category: "dropdown")
 final class PanelPresenter: NSObject {
     private let item: NSStatusItem
     private let panel: DropdownPanel
-    private let fittingSize: (CGSize) -> CGSize
     private var monitors: [Any] = []
     private var reopen = ReopenGuard()
     /// True once the item is pressed while the dropdown is open, so releasing the opening click doesn't close it.
     private var itemPressed = false
 
     var isOpen: Bool { panel.isVisible }
-    /// Called with true just before the dropdown shows, and with false after it hides.
-    var onVisibilityChange: (Bool) -> Void = { _ in }
+    /// Called just before the dropdown shows, and after it hides.
+    var willOpen: (Placement) -> Void = { _ in }
+    var didClose: () -> Void = {}
 
-    /// - Parameter fittingSize: the size the glass wants, given the most space it may use.
-    init(item: NSStatusItem, panel: DropdownPanel, fittingSize: @escaping (CGSize) -> CGSize) {
+    init(item: NSStatusItem, panel: DropdownPanel) {
         self.item = item
         self.panel = panel
-        self.fittingSize = fittingSize
         super.init()
-        panel.onCancel = { [weak self] in self?.close() }
         if #available(macOS 27, *) { item.expandedInterfaceDelegate = self }
 
         let center = NotificationCenter.default
@@ -58,11 +55,10 @@ final class PanelPresenter: NSObject {
     private func show() {
         guard !isOpen, let button = item.button, let itemWindow = button.window,
               let screen = itemWindow.screen ?? NSScreen.main else { return }
-        onVisibilityChange(true)
         let itemFrame = itemWindow.convertToScreen(button.convert(button.bounds, to: nil))
-        let space = CGSize(width: screen.visibleFrame.width, height: Placement.maximumHeight(visibleFrame: screen.visibleFrame))
-        let frame = Placement.windowFrame(glass: fittingSize(space), item: itemFrame, visibleFrame: screen.visibleFrame)
-        panel.setFrame(frame, display: true)
+        let placement = Placement(item: itemFrame, visibleFrame: screen.visibleFrame)
+        willOpen(placement)
+        panel.setFrame(placement.window, display: true)
         panel.makeKeyAndOrderFront(nil)
         itemPressed = false
         watchForClicks()
@@ -73,7 +69,7 @@ final class PanelPresenter: NSObject {
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
         panel.orderOut(nil)
-        onVisibilityChange(false)
+        didClose()
         log.debug("hidden")
     }
 
