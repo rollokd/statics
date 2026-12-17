@@ -5,6 +5,8 @@ import AppKit
 struct MenuBarImage {
     private static let height: CGFloat = 22
     private static let gap: CGFloat = 9
+    /// Measured from macOS 27, where it is a little softer than the system yellow.
+    private static let lowPowerYellow = NSColor(srgbRed: 251 / 255, green: 221 / 255, blue: 61 / 255, alpha: 1)
 
     private let dark: Bool
     private let content: MenuBarContent
@@ -184,13 +186,13 @@ struct MenuBarImage {
 
     /// Follows the macOS 27 battery, drawn by eye with no Apple artwork.
     /// Like Apple's, the bolt stays while plugged in, even once the battery is full.
-    /// The yellow and low looks are guesses, the low one with the number in plain ink because a cut-out was hard to read.
+    /// The low look is a guess, with the number in plain ink because a cut-out was hard to read.
     private func battery(percent: Int, pluggedIn: Bool, number showsNumber: Bool, look: MenuBarContent.BatteryLook) -> Piece {
         let bodyWidth: CGFloat = 23, bodyHeight: CGFloat = 12
         return Piece(width: bodyWidth + 2.8) { x in
             guard let context = NSGraphicsContext.current?.cgContext else { return }
             let body = NSRect(x: x, y: (Self.height - bodyHeight) / 2, width: bodyWidth, height: bodyHeight)
-            let colour = switch look { case .normal: ink; case .low: NSColor.systemRed; case .lowPowerMode: NSColor.systemYellow }
+            let colour = switch look { case .normal: ink; case .low: NSColor.systemRed; case .lowPowerMode: Self.lowPowerYellow }
             context.beginTransparencyLayer(auxiliaryInfo: nil)
             let shape = NSBezierPath(roundedRect: body, xRadius: 3.8, yRadius: 3.8)
             colour.withAlphaComponent(look == .lowPowerMode ? 0.6 : 0.42).setFill()
