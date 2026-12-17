@@ -21,8 +21,11 @@ struct MenuBarContent: Equatable {
         /// In half points.
         case level(Int)
         case speeds(up: String, down: String)
-        case battery(percent: Int, pluggedIn: Bool, number: Bool)
+        case battery(percent: Int, pluggedIn: Bool, number: Bool, look: BatteryLook)
     }
+
+    /// Yellow in Low Power Mode, and otherwise red when low, as Apple's is.
+    enum BatteryLook: Equatable { case normal, low, lowPowerMode }
 
     struct Pair: Equatable { let up: Int; let down: Int }
 
@@ -42,14 +45,14 @@ struct MenuBarContent: Equatable {
     let colours: ColourSet
     let isOneColour: Bool
 
-    /// Low batteries are red, so the image can't take the menu bar's colour then.
-    var hasLowBattery: Bool {
-        parts.contains { if case .battery(let percent, let pluggedIn, _) = $0.drawing { percent <= 20 && !pluggedIn } else { false } }
+    /// The image can't take the menu bar's colour then.
+    var hasColouredBattery: Bool {
+        parts.contains { if case .battery(_, _, _, let look) = $0.drawing { look != .normal } else { false } }
     }
 
-    init(sample: Sample, recent: [Metric: [GraphBar?]], watts: Double? = nil, choices: [MenuBarChoice], labels: MenuBarLabels, colours: ColourSet, isOneColour: Bool) {
+    init(sample: Sample, recent: [Metric: [GraphBar?]], watts: Double? = nil, isLowPowerMode: Bool = false, choices: [MenuBarChoice], labels: MenuBarLabels, colours: ColourSet, isOneColour: Bool) {
         parts = choices.filter(\.isOn).compactMap { choice in
-            Self.drawing(choice, sample, recent[choice.metric] ?? [], watts).map { Part(metric: choice.metric, drawing: $0) }
+            Self.drawing(choice, sample, recent[choice.metric] ?? [], watts, isLowPowerMode).map { Part(metric: choice.metric, drawing: $0) }
         }
         self.labels = labels
         self.colours = colours
@@ -57,7 +60,7 @@ struct MenuBarContent: Equatable {
     }
 
     /// Nil only for a battery on a Mac without one. A reading that is missing for now shows a dash.
-    private static func drawing(_ choice: MenuBarChoice, _ sample: Sample, _ recent: [GraphBar?], _ watts: Double?) -> Drawing? {
+    private static func drawing(_ choice: MenuBarChoice, _ sample: Sample, _ recent: [GraphBar?], _ watts: Double?, _ isLowPowerMode: Bool) -> Drawing? {
         func percentage(_ share: Double?) -> Drawing { .text(share.map(Format.percent) ?? "–", widest: "88%") }
         let dash = Drawing.text("–", widest: "88%")
         switch (choice.metric, choice.style) {
@@ -84,7 +87,11 @@ struct MenuBarContent: Equatable {
         case (.storage, .bar): return sample.volumes.first.map { .level(height($0.usedShare, atLeast: 2)) } ?? dash
         case (.storage, _): return percentage(sample.volumes.first?.usedShare)
         case (.battery, let style):
-            return sample.battery.map { .battery(percent: Int(($0.charge * 100).rounded()), pluggedIn: $0.state != .onBattery, number: style != .batteryOnly) }
+            return sample.battery.map { battery in
+                let percent = Int((battery.charge * 100).rounded()), pluggedIn = battery.state != .onBattery
+                let look: BatteryLook = isLowPowerMode ? .lowPowerMode : percent <= 20 && !pluggedIn ? .low : .normal
+                return .battery(percent: percent, pluggedIn: pluggedIn, number: style != .batteryOnly, look: look)
+            }
         }
     }
 

@@ -50,7 +50,7 @@ struct MenuBarImage {
             image.addRepresentation(bitmap)
         }
         // In one colour, macOS can tint the image itself to suit the menu bar.
-        image.isTemplate = content.isOneColour && !content.hasLowBattery
+        image.isTemplate = content.isOneColour && !content.hasColouredBattery
         return image
     }
 
@@ -64,7 +64,7 @@ struct MenuBarImage {
         case .level(let height): labelled(part.metric, level(part.metric, height))
         // The arrows already say what this is, so it needs no icon.
         case .speeds(let up, let down): content.labels == .text ? labelled(part.metric, speeds(up: up, down: down)) : speeds(up: up, down: down)
-        case .battery(let percent, let pluggedIn, let number): battery(percent: percent, pluggedIn: pluggedIn, number: number)
+        case .battery(let percent, let pluggedIn, let number, let look): battery(percent: percent, pluggedIn: pluggedIn, number: number, look: look)
         }
     }
 
@@ -184,17 +184,16 @@ struct MenuBarImage {
 
     /// Follows the macOS 27 battery, drawn by eye with no Apple artwork.
     /// Like Apple's, the bolt stays while plugged in, even once the battery is full.
-    /// The low look is a guess, with the number in plain ink because a cut-out was hard to read.
-    private func battery(percent: Int, pluggedIn: Bool, number showsNumber: Bool) -> Piece {
-        let isLow = percent <= 20 && !pluggedIn
+    /// The yellow and low looks are guesses, the low one with the number in plain ink because a cut-out was hard to read.
+    private func battery(percent: Int, pluggedIn: Bool, number showsNumber: Bool, look: MenuBarContent.BatteryLook) -> Piece {
         let bodyWidth: CGFloat = 23, bodyHeight: CGFloat = 12
         return Piece(width: bodyWidth + 2.8) { x in
             guard let context = NSGraphicsContext.current?.cgContext else { return }
             let body = NSRect(x: x, y: (Self.height - bodyHeight) / 2, width: bodyWidth, height: bodyHeight)
-            let colour = isLow ? NSColor.systemRed : ink
+            let colour = switch look { case .normal: ink; case .low: NSColor.systemRed; case .lowPowerMode: NSColor.systemYellow }
             context.beginTransparencyLayer(auxiliaryInfo: nil)
             let shape = NSBezierPath(roundedRect: body, xRadius: 3.8, yRadius: 3.8)
-            colour.withAlphaComponent(0.42).setFill()
+            colour.withAlphaComponent(look == .lowPowerMode ? 0.6 : 0.42).setFill()
             shape.fill()
             context.saveGState()
             shape.addClip()
@@ -203,17 +202,17 @@ struct MenuBarImage {
             context.fill(NSRect(x: x, y: body.minY, width: bodyWidth * CGFloat(percent) / 100, height: bodyHeight))
             context.restoreGState()
 
-            // The number and bolt are cut out of the body.
-            if !isLow { context.setBlendMode(.destinationOut) }
+            // The number and bolt are cut out of the body, but on yellow they are black, which is easier to read.
+            if look == .normal { context.setBlendMode(.destinationOut) }
             // "100" and the bolt only fit with the digits close together, as Apple draws them.
             let isTight = showsNumber && percent == 100 && pluggedIn
-            let font = NSFont.systemFont(ofSize: isTight ? 9.4 : percent < 100 ? 10.4 : 9, weight: isTight ? .medium : .semibold)
-            let style: [NSAttributedString.Key: Any] = [.font: font, .kern: isTight ? -0.7 : 0, .foregroundColor: isLow ? ink : .black]
+            let font = NSFont.systemFont(ofSize: isTight ? 9.5 : percent < 100 ? 10.4 : 9, weight: isTight ? .medium : .semibold)
+            let style: [NSAttributedString.Key: Any] = [.font: font, .kern: isTight ? -0.7 : 0, .foregroundColor: look == .low ? ink : .black]
             let number = showsNumber ? "\(percent)" : "", numberWidth = (number as NSString).size(withAttributes: style).width
             let boltScale: CGFloat = isTight ? 0.82 : 1
-            let left = x + (bodyWidth - numberWidth - (pluggedIn ? 4.3 * boltScale : 0)) / 2 - (isTight ? 0.5 : 0)
+            let left = x + (bodyWidth - numberWidth - (pluggedIn ? 4.3 * boltScale : 0)) / 2 - (isTight ? 0.3 : 0)
             (number as NSString).draw(
-                at: NSPoint(x: left, y: (isTight ? 10.2 : 10.6) - font.capHeight / 2 + font.descender),
+                at: NSPoint(x: left, y: (isTight ? 10.65 : 10.6) - font.capHeight / 2 + font.descender),
                 withAttributes: style)
             if pluggedIn { bolt(x: left + numberWidth + (isTight ? 0.8 : 0.1), scale: boltScale) }
             context.endTransparencyLayer()

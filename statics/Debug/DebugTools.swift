@@ -113,6 +113,13 @@ enum DebugTools {
         NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
         await wait(0.3); report("display change closes", open: false)
 
+        // macOS usually refuses to make statics active here, as it sometimes does after a real click.
+        app.settings.show(); await wait(0.6)
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        let front = windows.first { $0[kCGWindowLayer as String] as? Int == 0 }?[kCGWindowNumber as String] as? Int
+        expect("settings open in front of other apps", front == app.settings.window?.windowNumber)
+        app.settings.window?.close()
+
         let backdrop = movingBackdrop(); backdrop.orderFront(nil)
         presenter.open(); await wait(0.6)
         for (name, look) in [("dark", NSAppearance.Name.darkAqua), ("light", .aqua)] {
@@ -397,9 +404,9 @@ enum DebugTools {
             })
         })
         var rows: [MenuBarContent] = []
-        func add(_ choices: [MenuBarChoice], labels: MenuBarLabels = .text, colours: ColourSet = .spectrum, oneColour: Bool = false, charge: Double = 0.75, _ state: BatteryReading.State = .onBattery) {
+        func add(_ choices: [MenuBarChoice], labels: MenuBarLabels = .text, colours: ColourSet = .spectrum, oneColour: Bool = false, charge: Double = 0.75, _ state: BatteryReading.State = .onBattery, lowPower: Bool = false) {
             sample.battery = BatteryReading(charge: charge, state: state, minutesLeft: 100)
-            rows.append(MenuBarContent(sample: sample, recent: recent, watts: 18.7, choices: choices, labels: labels, colours: colours, isOneColour: oneColour))
+            rows.append(MenuBarContent(sample: sample, recent: recent, watts: 18.7, isLowPowerMode: lowPower, choices: choices, labels: labels, colours: colours, isOneColour: oneColour))
         }
         func all(_ index: Int) -> [MenuBarChoice] { MenuBarChoice.standard.map { .init(metric: $0.metric, isOn: true, style: $0.metric.menuBarStyles[min(index, $0.metric.menuBarStyles.count - 1)]) } }
         add(MenuBarChoice.standard)
@@ -407,6 +414,9 @@ enum DebugTools {
         add(all(0), labels: .icons); add(all(1), labels: .none, colours: .duo); add(all(0), colours: .mono); add(all(0), oneColour: true)
         for (charge, state) in [(1, .full), (0.43, .charging), (0.2, .onBattery), (0.07, .onBattery), (1, .charging)] as [(Double, BatteryReading.State)] {
             add([.init(metric: .battery, isOn: true, style: .batteryWithNumber), .init(metric: .battery, isOn: true, style: .batteryOnly)], charge: charge, state)
+        }
+        for (charge, state) in [(1, .full), (0.43, .onBattery), (0.1, .onBattery)] as [(Double, BatteryReading.State)] {
+            add([.init(metric: .battery, isOn: true, style: .batteryWithNumber), .init(metric: .battery, isOn: true, style: .batteryOnly)], charge: charge, state, lowPower: true)
         }
         add([])
         let view = Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {

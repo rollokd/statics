@@ -22,6 +22,7 @@ final class LiveReadings {
     private(set) var recent: [Metric: [GraphBar?]] = [:]
     /// Only read while the menu bar item shows it, or the dropdown is open.
     var gpuWatts: Double?
+    var isLowPowerMode = false
 
     /// - Parameter isUpdate: false for a change between updates, such as plugging in a charger, which isn't added to the graphs.
     func apply(_ sample: Sample, isUpdate: Bool) {

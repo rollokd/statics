@@ -62,7 +62,7 @@ final class MenuBarItem: NSObject {
         // Looking at recent readings means redrawing with every update, so only do it for a graph.
         let hasGraph = choices.contains { $0.isOn && $0.style == .graph }
         return MenuBarContent(
-            sample: live.sample, recent: hasGraph ? live.recent : [:], watts: live.gpuWatts, choices: choices,
+            sample: live.sample, recent: hasGraph ? live.recent : [:], watts: live.gpuWatts, isLowPowerMode: live.isLowPowerMode, choices: choices,
             labels: preferences.menuBarLabels, colours: preferences.colours, isOneColour: preferences.menuBarOneColour)
     }
 

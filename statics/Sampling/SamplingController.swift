@@ -37,6 +37,7 @@ final class SamplingController {
     func start(every seconds: Int) {
         pacing.chosen = seconds
         pacing.lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+        live.isLowPowerMode = pacing.lowPowerMode
         Task { [sampler, pacing] in await sampler.start(pacing) }
         batteryWatcher = BatteryWatcher { [sampler] in Task { await sampler.batteryChanged() } }
 
@@ -47,7 +48,11 @@ final class SamplingController {
             controller.power.macWoke()
             Task { [sampler = controller.sampler] in await sampler.startAfresh() }
         }
-        observe(.default, .NSProcessInfoPowerStateDidChange) { $0.update { $0.lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled } }
+        observe(.default, .NSProcessInfoPowerStateDidChange) { controller in
+            let isOn = ProcessInfo.processInfo.isLowPowerModeEnabled
+            controller.live.isLowPowerMode = isOn
+            controller.update { $0.lowPowerMode = isOn }
+        }
     }
 
     func setInterval(_ seconds: Int) { update { $0.chosen = seconds } }

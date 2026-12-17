@@ -53,6 +53,22 @@ struct MenuBarContentTests {
         #expect(content(memory: 500) == content(memory: 502))
     }
 
+    @Test func batteryIsYellowInLowPowerMode() {
+        func look(_ charge: Double, _ isLowPowerMode: Bool) -> MenuBarContent.BatteryLook? {
+            var sample = Sample()
+            sample.battery = BatteryReading(charge: charge, state: .onBattery, minutesLeft: nil)
+            let content = MenuBarContent(
+                sample: sample, recent: [:], isLowPowerMode: isLowPowerMode, choices: [.init(metric: .battery, isOn: true, style: .batteryOnly)],
+                labels: .none, colours: .spectrum, isOneColour: true)
+            guard case .battery(_, _, _, let look) = content.parts.first?.drawing else { return nil }
+            return look
+        }
+        #expect(look(0.5, false) == .normal)
+        #expect(look(0.1, false) == .low)
+        #expect(look(0.5, true) == .lowPowerMode)
+        #expect(look(0.1, true) == .lowPowerMode)
+    }
+
     @Test func noticesVisibleChanges() {
         #expect(content(core: 0.5) != content(core: 0.6))
         #expect(content(memory: 500) != content(memory: 510))
@@ -69,12 +85,12 @@ struct MenuBarContentTests {
     }
 
     @Test func onlyWarnsAboutLowBatteriesThatAreNotCharging() {
-        #expect(content(battery: .init(charge: 0.2, state: .onBattery, minutesLeft: 30)).hasLowBattery)
-        #expect(!content(battery: .init(charge: 0.2, state: .charging, minutesLeft: 30)).hasLowBattery)
+        #expect(content(battery: .init(charge: 0.2, state: .onBattery, minutesLeft: 30)).hasColouredBattery)
+        #expect(!content(battery: .init(charge: 0.2, state: .charging, minutesLeft: 30)).hasColouredBattery)
         // The bolt stays once the battery is full, as Apple's does.
         for (state, expected) in [(.onBattery, false), (.charging, true), (.full, true), (.pluggedInNotCharging, true)] as [(BatteryReading.State, Bool)] {
             let drawing = content(battery: .init(charge: 1, state: state, minutesLeft: nil)).parts.last?.drawing
-            guard case .battery(_, let pluggedIn, _) = drawing else { Issue.record("no battery"); continue }
+            guard case .battery(_, let pluggedIn, _, _) = drawing else { Issue.record("no battery"); continue }
             #expect(pluggedIn == expected)
         }
     }
