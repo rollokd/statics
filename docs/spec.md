@@ -323,7 +323,7 @@ All of these worked without admin rights on one M2 Max with macOS 27.3. The rese
 | Memory | `host_statistics64`, `vm.swapusage` | Compare the app, wired and compressed figures with Activity Monitor |
 | Memory pressure | 100 minus `kern.memorystatus_level` | Only the normal level was seen |
 | CPU, memory, disk and energy per app | `proc_pid_rusage` | The user's own processes only. Use `top` for the rest of memory |
-| CPU for other users' processes | `coalition_info_resource_usage` (private) | Counts whole groups. Use `ps` where a group has several processes, and for all of them if the call is missing |
+| CPU for other users' processes | `coalition_info_resource_usage` (private) | Counts whole groups. Use `ps` where a group has several processes, and for all of them if the call is missing. `kernel_task` is the kernel's group minus launchd, and is left out if the call is missing |
 | Network speed | `IFMIB_IFDATA` | **Don't use `NET_RT_IFLIST2`**, which wraps at 4 GiB |
 | Network today | Our own running total | System counters start when the connection comes up |
 | Network per app | One `nettop` sample at a time | Text output with no format promise. Hide the list if it can't be read |

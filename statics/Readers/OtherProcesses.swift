@@ -52,6 +52,10 @@ struct OtherProcesses {
             totals[UInt64(process.pid)] = (process.pid, seconds)
             if let used = process.coalition.flatMap({ plan.coalitionSeconds[$0] }) { known[process.pid] = (process, used, seconds) }
         }
+        // `ps` doesn't list the kernel, but only launchd shares its coalition.
+        if let both = plan.coalitionSeconds[Coalition.kernel], let launchd = answers[1] {
+            totals[Coalition.kernel | 1 << 63] = (0, both - launchd)
+        }
         return totals
     }
 }

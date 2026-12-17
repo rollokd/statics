@@ -12,6 +12,8 @@ struct ProcessNames {
     private var known: [pid_t: (path: String, app: App)] = [:]
 
     mutating func app(for pid: pid_t) -> App? {
+        // The kernel has no file or name to read. This is what Activity Monitor calls it.
+        if pid == 0 { return App(id: "kernel_task", name: "kernel_task", path: nil) }
         let path = Self.path(of: pid)
         if let known = known[pid], known.path == path { return known.app }
         var app = Self.parent(of: pid) == getpid() ? Self.app(path: Self.path(of: getpid())) : Self.app(path: path)

@@ -34,6 +34,8 @@ macOS counts processor time for each coalition, which is the group an app or bac
 
 From `-others 40`, run three times: 21 ms of processor time an update, against 31 ms with a full `ps`. Both include reading our own processes. The tool itself went from 1.6% of a core to 0.4% with the CPU card open. The 20 busiest processes agreed with `ps` every time. Times vary between cores, so only compare figures from the same run.
 
+`kernel_task` comes from the same counters: the kernel's coalition minus launchd, the only other process in it. `ps` never lists the kernel. Over two 36-second windows it agreed with `top`, which shows whole seconds.
+
 The idea came from reading Mole's command-line tool, which reuses rows for idle coalitions. No code was copied, because Mole is GPL.
 
 ### Moving between cards

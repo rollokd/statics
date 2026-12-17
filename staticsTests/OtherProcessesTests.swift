@@ -17,7 +17,8 @@ struct OtherProcessesTests {
         #expect(asked(first) == [1, 11, 12, 13, 14])
         #expect(first.totals.values.map(\.pid) == [10])
         let totals = reader.finish(first, ps: [1: 1, 11: 2, 12: 3, 13: 4]) // 14 has ended
-        #expect(totals.values.map(\.value).sorted() == [1, 2, 3, 4, 5])
+        #expect(totals.values.filter { $0.pid != 0 }.map(\.value).sorted() == [1, 2, 3, 4, 5])
+        #expect(totals.values.first { $0.pid == 0 }?.value == 7) // the kernel, without launchd
 
         // Only the kernel's coalition has done anything since.
         used[1] = 9
@@ -36,6 +37,12 @@ struct OtherProcessesTests {
         // Its helper ends, but it stays with ps.
         let after = reader.plan([daemon], own: []) { _ in 70 }
         #expect(asked(after) == [10])
+    }
+
+    @Test func leavesTheKernelOutWhenLaunchdIsUnknown() {
+        var reader = OtherProcesses()
+        let plan = reader.plan([.init(pid: 1, coalition: 1)], own: []) { _ in 8 }
+        #expect(reader.finish(plan, ps: [:]).isEmpty)
     }
 
     @Test func worksWithoutTheCounters() {

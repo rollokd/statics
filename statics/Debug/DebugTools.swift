@@ -255,6 +255,7 @@ enum DebugTools {
         }
         let updates = Double(max(1, Int(seconds / 2)))
         print(String(format: "%.1f ms an update, against %.1f ms with a full ps", 1000 * used / updates, 1000 * asked / updates))
+        print(String(format: "kernel_task: %.2f s", ours[0] ?? 0))
         for (pid, value) in theirs.sorted(by: { max($0.value, ours[$0.key] ?? 0) > max($1.value, ours[$1.key] ?? 0) }).prefix(20) {
             print(abs(value - (ours[pid] ?? 0)) <= max(0.1, value * 0.1) ? "PASS" : "FAIL", pid, String(format: "ours %.2f s, ps %.2f s", ours[pid] ?? 0, value))
         }
