@@ -71,10 +71,11 @@ final class SamplingController {
     func watchApps(_ metric: Metric?) {
         powerLookup?.cancel()
         if metric == .battery {
-            powerLookup = Task { [power, live, dropdown] in
+            powerLookup = Task { [power, live, dropdown, sampler] in
                 // Not for a card the pointer only passes.
                 do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
-                await power.lookUpIfNeeded()
+                let entries = await power.lookUpIfNeeded()
+                await sampler.fillCharge(entries)
                 if dropdown.isOpen { dropdown.show(live, power: power.change) }
             }
         }
@@ -136,10 +137,14 @@ final class PowerTracker {
     func macWoke() { slept = true }
 
     /// Looks in macOS's power log if we weren't watching. That is slow, so it waits until the battery card is opened.
-    func lookUpIfNeeded() async {
-        guard needsLookup, isOnBattery != nil else { return }
+    /// Returns everything it read, or nothing if there was no need.
+    func lookUpIfNeeded() async -> [PowerHistory.Entry] {
+        guard needsLookup, isOnBattery != nil else { return [] }
         needsLookup = false
-        let found = await PowerHistory.lastChange()
-        if change == nil, let found, found.onBattery == isOnBattery { change = Change(date: found.date, onBattery: found.onBattery) }
+        let entries = await PowerHistory.read()
+        if change == nil, let found = PowerHistory.lastChange(in: entries), found.onBattery == isOnBattery {
+            change = Change(date: found.date, onBattery: found.onBattery)
+        }
+        return entries
     }
 }

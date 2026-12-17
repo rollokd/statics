@@ -50,7 +50,8 @@ struct CardGraph: View {
 
     /// Fills the empty part of a new graph, if it is wide enough for the words.
     @ViewBuilder private func recordingSince(_ graph: HistoryGraph) -> some View {
-        if let first = model.history.firstMinute, first > graph.start + (graph.bars.count * graph.minutesPerBar) / 2 {
+        if let first = model.history.firstMinute, first > graph.start + (graph.bars.count * graph.minutesPerBar) / 2,
+           graph.bars.prefix(graph.bars.count / 2).allSatisfy({ $0 == nil }) {
             Text("Recording since \(time(first))").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary).allowsHitTesting(false)
         }
     }

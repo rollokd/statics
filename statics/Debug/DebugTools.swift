@@ -132,7 +132,7 @@ enum DebugTools {
         print("column", app.dropdown.columnFrame, "window", panel.frame, "screen", panel.screen?.visibleFrame ?? .zero)
     }
 
-    /// `statics -cards <folder>` opens each card with real readings and saves a picture. `-light YES` uses light mode.
+    /// `statics -cards <folder>` opens each card with real readings and saves a picture. `-light YES` uses light mode, and `-stay <seconds>` waits longer on each.
     private static func cards(_ app: AppDelegate, folder: URL) async {
         setvbuf(stdout, nil, _IOLBF, 0)
         await wait(UserDefaults.standard.double(forKey: "warmup") + 1)
@@ -144,7 +144,7 @@ enum DebugTools {
         await capture(panel, backdrop, to: folder.appending(path: "column.png"))
         for metric in app.dropdown.sections {
             app.dropdown.clicked(metric)
-            await wait(3.5)
+            await wait(max(3.5, UserDefaults.standard.double(forKey: "stay")))
             print(metric.rawValue, app.dropdown.apps(for: metric).map { $0.map { "\($0.name) \(Format.appUse($0.value, metric))" }.joined(separator: ", ") } ?? "no list")
             await capture(panel, backdrop, to: folder.appending(path: "\(metric.rawValue).png"))
         }

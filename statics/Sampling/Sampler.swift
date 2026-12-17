@@ -78,6 +78,14 @@ actor Sampler {
         await deliver(.change(sample))
     }
 
+    /// Adds what macOS knows about the battery from before statics was running.
+    func fillCharge(_ entries: [PowerHistory.Entry]) async {
+        guard !entries.isEmpty else { return }
+        let latest = battery.read().map { PowerHistory.Entry(date: .now, onBattery: $0.state == .onBattery, charge: $0.charge) }
+        history.fillCharge(entries + (latest.map { [$0] } ?? []), now: .now)
+        if isOpen { await deliver(.history(history, totals)) }
+    }
+
     /// Takes the detailed readings only while the dropdown is open.
     func setOpen(_ open: Bool) async {
         guard open != isOpen else { return }

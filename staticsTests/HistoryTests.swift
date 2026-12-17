@@ -34,6 +34,27 @@ struct HistoryTests {
         #expect(history.summary(.cpuUser, minutes: minute..<minute + 1) != nil)
     }
 
+    @Test func fillsInTheChargeFromThePowerLog() throws {
+        var history = History()
+        history.add([.charge: 0.2], from: at(600), to: at(660)) // recorded, so it stays
+        func entry(_ minutes: Double, _ charge: Double, battery: Bool = true) -> PowerHistory.Entry { .init(date: at(minutes * 60), onBattery: battery, charge: charge) }
+        func charge(_ offset: Int) -> Double? { history.summary(.charge, minutes: minute + offset..<minute + offset + 1)?.average }
+        let before = history.firstMinute
+        history.fillCharge([
+            entry(0, 1), entry(60, 0.5), // a short gap
+            entry(400, 0.3), // too long to guess
+            entry(410, 0.3, battery: false), // the charger was plugged in somewhere in here
+            entry(800, 0.3, battery: false), // long, but nothing changed
+        ], now: at(900 * 60))
+        #expect(abs(try #require(charge(30)) - 0.75) < 0.001)
+        #expect(abs(try #require(charge(10)) - 0.2) < 0.001)
+        #expect(charge(200) == nil)
+        #expect(charge(405) == nil)
+        #expect(abs(try #require(charge(600)) - 0.3) < 0.001)
+        #expect(history.summary(.cpuTotal, minutes: minute..<minute + 900) == nil)
+        #expect(history.firstMinute == before)
+    }
+
     @Test func forgetsAfterADay() {
         var history = History()
         history.add([.gpu: 0.5], from: at(0), to: at(60))

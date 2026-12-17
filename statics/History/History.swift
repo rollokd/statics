@@ -43,6 +43,36 @@ struct History: Sendable, Equatable {
         }
     }
 
+    /// Fills in the charge for minutes statics didn't record, between readings from macOS's power log.
+    /// It only draws a line where little can have happened: the same power source at both ends, and the same charge or a short gap.
+    mutating func fillCharge(_ entries: [PowerHistory.Entry], now: Date) {
+        let current = Self.minute(of: now)
+        for (old, new) in zip(entries, entries.dropFirst()) where old.onBattery == new.onBattery && new.date > old.date {
+            let length = new.date.timeIntervalSince(old.date)
+            guard old.charge == new.charge || length <= 2 * 3600 else { continue }
+            let first = max(Self.minute(of: old.date), current - Self.minutes + 1), last = min(Self.minute(of: new.date), current - 1)
+            guard first <= last else { continue }
+            for minute in first...last {
+                let share = min(1, max(0, Self.date(of: minute).timeIntervalSince(old.date) / length))
+                fill(.charge, minute, Float(old.charge + (new.charge - old.charge) * share))
+            }
+        }
+    }
+
+    /// Leaves anything already recorded alone.
+    private mutating func fill(_ lane: Lane, _ minute: Int, _ value: Float) {
+        let slot = minute % Self.minutes, cell = slot * Self.stride + lane.rawValue * 3
+        if slots[slot] != Int32(minute) {
+            guard slots[slot] < Int32(minute) else { return }
+            slots[slot] = Int32(minute)
+            for index in 0..<Self.stride { cells[slot * Self.stride + index] = 0 }
+        }
+        guard cells[cell + 1] == 0 else { return }
+        cells[cell] = value * 60
+        cells[cell + 1] = 60
+        cells[cell + 2] = value
+    }
+
     struct Summary: Equatable, Sendable { let average: Double; let peak: Double }
 
     /// The average over the recorded part of some minutes, or nil if none of them were recorded.

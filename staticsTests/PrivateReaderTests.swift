@@ -54,9 +54,12 @@ struct ToolOutputTests {
         let log = """
             2026-12-16 09:00:00 +0000 Sleep  Using AC (Charge:100%)
             2026-12-16 09:10:41 +0000 Assertions Summary- Using Batt (Charge:99%)
-            2026-12-16 10:00:00 +0000 Wake  Using BATT (Charge:90%)
+            2026-12-16 10:00:00 +0000 Wake  Using BATT(Charge: 90)
+            2026-12-16 10:00:01 +0000 Wake  Something else
             """
-        let change = try #require(PowerHistory.lastChange(inLog: log))
+        let entries = PowerHistory.entries(inLog: PowerHistory.lines(of: log, containing: "(Charge:"))
+        #expect(entries.map(\.charge) == [1, 0.99, 0.9])
+        let change = try #require(PowerHistory.lastChange(in: entries))
         #expect(change.onBattery)
         #expect(change.date == Date(timeIntervalSince1970: 1_797_412_241))
     }
