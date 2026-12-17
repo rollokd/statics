@@ -52,6 +52,9 @@ The extra wakeups seen once in the prototype never came back.
 | Setting a high-contrast appearance to test that look | SwiftUI ignored it | A debug argument switches the look on |
 | Moving the real pointer by code to test hover | No movement arrived. A control program showed that no app gets it | Jumps in from outside, which does arrive |
 | Trusting macOS's wake message to skip sleep in history | The timer can fire first, and would fill the whole sleep with one average | Each update compares the clock with the time spent awake |
+| Clearing the app list just after switching cards | The new card was already drawn with the old list, so GPU showed memory in bytes as "379217085600%" until its own list arrived | Each list is kept with its metric and cleared before the switch. `-switching` checks it |
+| Checking each card only after a few seconds | It hid the fault above | Cards are also pictured 0.25 s after a switch |
+| Lightening the menu bar's colours by 28% | They looked faint and didn't match the dropdown | Same colours in both |
 
 ## Differences from the spec
 

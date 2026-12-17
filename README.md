@@ -32,6 +32,7 @@ Debug builds take arguments that drive the app and then quit. Run `build/Build/P
 |---|---|
 | `-check <folder>` | Opens, closes and steers the dropdown, prints PASS or FAIL and what VoiceOver would read, and saves pictures |
 | `-cards <folder>` | Saves a picture of every card and settings tab. Add `-light YES`, `-solid YES` or `-strong YES` for other looks |
+| `-switching <folder>` | Moves quickly between cards, and saves what each shows |
 | `-styles <file>` | Draws every menu bar style |
 | `-dump <seconds>` | Prints readings to compare with Apple's tools |
 | `-hold column` | Opens the dropdown and leaves it open. Give a metric's name to open its card too |

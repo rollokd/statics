@@ -121,7 +121,7 @@ struct MenuBarImage {
         let bar: CGFloat = 3, step: CGFloat = 4
         return boxed(CGFloat(bars.count) * step - 1) { corner in
             for (index, value) in bars.enumerated() {
-                let colour = content.isOneColour ? ink.withAlphaComponent(value.role == .efficiency ? 0.6 : 1) : lifted(palette.colour(value.role, dark: dark))
+                let colour = content.isOneColour ? ink.withAlphaComponent(value.role == .efficiency ? 0.6 : 1) : palette.colour(value.role, dark: dark)
                 fill(NSRect(x: corner.x + CGFloat(index) * step, y: corner.y, width: bar, height: CGFloat(value.halfPoints) / 2), colour, radius: 0.8)
             }
         }
@@ -238,10 +238,7 @@ struct MenuBarImage {
 
     // MARK: Drawing helpers
 
-    private func accent(_ metric: Metric) -> NSColor { content.isOneColour ? ink : lifted(palette.colour(metric, dark: dark)) }
-
-    /// Colours are lifted a little on a dark menu bar, so bars stand out from the box's fill.
-    private func lifted(_ colour: NSColor) -> NSColor { dark ? colour.blended(withFraction: 0.28, of: .white) ?? colour : colour }
+    private func accent(_ metric: Metric) -> NSColor { content.isOneColour ? ink : palette.colour(metric, dark: dark) }
 
     private func fill(_ rect: NSRect, _ colour: NSColor, radius: CGFloat) {
         colour.setFill()

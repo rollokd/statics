@@ -114,7 +114,7 @@ Spectrum is the default, shown at the top of this page. Duo and Mono are the alt
 | Duo | `#0A6CFF` / `#3D8BFF` | `#E0417F` / `#F0568F` | `#7A5CF0` / `#8F74F5` | Same as third series |
 | Mono | Primary at 82% | `#0A6CFF` / `#3D8BFF` | Primary at 42% | Primary at 42% |
 
-On a dark menu bar, blend colours 28% towards white. On chips with a third core type, give it the set's third-series colour. †
+The menu bar uses the same colours as the dropdown. On chips with a third core type, give it the set's third-series colour. †
 
 ## The six metrics
 

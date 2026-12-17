@@ -158,9 +158,10 @@ private struct AppRows: View {
     var body: some View {
         // macOS only lets statics see the user's own apps for these two.
         let title = metric == .storage || metric == .battery ? "Your apps" : "Top apps"
+        let apps = model.apps(for: metric)
         VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
-            ForEach(model.apps ?? []) { app in
+            Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).frame(height: 14).accessibilityAddTraits(.isHeader)
+            ForEach(apps ?? []) { app in
                 let label = AppLabels.label(for: app)
                 HStack(spacing: 7) {
                     Image(nsImage: label.icon).resizable().frame(width: 16, height: 16)
@@ -170,15 +171,15 @@ private struct AppRows: View {
                 }
                 .font(.system(size: 12))
                 .lineLimit(1)
+                .frame(height: 16)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(label.name), \(Format.appUse(app.value, metric))")
                 .accessibilityAddTraits(.isStaticText)
             }
-            if model.apps?.isEmpty == true { Text("Nothing right now").font(.system(size: 12)).foregroundStyle(.secondary) }
-            Spacer(minLength: 0)
+            if apps?.isEmpty == true { Text("Nothing right now").font(.system(size: 12)).foregroundStyle(.secondary) }
         }
         // Room for five, so the card keeps its size while the list fills in.
-        .frame(minHeight: 14 + 5 * 21, alignment: .top)
+        .frame(maxWidth: .infinity, minHeight: 14 + 5 * 21, alignment: .topLeading)
     }
 }
 

@@ -94,14 +94,15 @@ struct MenuBarContentTests {
 @MainActor
 final class PreferencesTests {
     /// Tests run at the same time, so each has its own store.
-    private let name = "statics-tests-\(UUID())"
+    /// A path keeps it out of the Preferences folder.
+    private let name = URL.temporaryDirectory.appending(path: "statics-tests-\(UUID())").path
     private let store: UserDefaults
 
     init() { store = UserDefaults(suiteName: name)! }
 
     isolated deinit {
         store.removePersistentDomain(forName: name)
-        try? FileManager.default.removeItem(at: URL.libraryDirectory.appending(path: "Preferences/\(name).plist"))
+        try? FileManager.default.removeItem(atPath: name + ".plist")
     }
 
     @Test func startsWithTheDefaults() {

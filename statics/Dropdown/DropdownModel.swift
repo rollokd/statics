@@ -15,8 +15,8 @@ final class DropdownModel {
     private(set) var totals: DayTotals?
     private(set) var powerChange: PowerTracker.Change?
     var facts = Facts()
-    /// Nil until the open card's list has been read.
-    private(set) var apps: [AppUse]?
+    /// Kept with its metric, so one card can never show another card's list.
+    private var appList: (metric: Metric, apps: [AppUse])?
 
     private(set) var isOpen = false
     private(set) var focus = CardFocus()
@@ -65,7 +65,12 @@ final class DropdownModel {
         historyMinute = History.minute(of: .now)
     }
 
-    func show(_ list: [AppUse], for metric: Metric) { if metric == card, apps != list { apps = list } }
+    func show(_ list: [AppUse], for metric: Metric) {
+        if metric == card, apps(for: metric) != list { appList = (metric, list) }
+    }
+
+    /// Nil until the list has been read.
+    func apps(for metric: Metric) -> [AppUse]? { appList?.metric == metric ? appList?.apps : nil }
 
     // MARK: Opening and closing
 
@@ -141,15 +146,16 @@ final class DropdownModel {
         let before = card
         var next = focus
         body(&next)
+        if next.shown != focus.shown {
+            // Before the new card is drawn. It would miss a change made in the same moment, and keep the old card's readings.
+            bar = nil
+            appList = nil
+        }
         if next != focus {
             let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || !animated || next.shown == focus.shown
             withAnimation(still ? nil : .snappy(duration: before == nil || next.shown == nil ? 0.16 : 0.1)) { focus = next }
         }
-        if card != before {
-            bar = nil
-            apps = nil
-            onCardChange(card)
-        }
+        if card != before { onCardChange(card) }
         timer?.cancel()
         guard let deadline = focus.deadline else { return }
         timer = Task { [weak self] in

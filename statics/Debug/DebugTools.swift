@@ -13,6 +13,14 @@ enum DebugTools {
             Task { NSApp.terminate(nil) }
             return true
         }
+        // `-switching <folder>` moves between cards and saves what each shows before its own app list arrives.
+        if let folder = UserDefaults.standard.string(forKey: "switching") {
+            Task {
+                await switching(app, folder: URL(filePath: folder))
+                NSApp.terminate(nil)
+            }
+            return true
+        }
         // `-asleep <seconds>` tells the app that the display is asleep for that long, without locking the Mac.
         if let seconds = UserDefaults.standard.string(forKey: "asleep").flatMap(Double.init) {
             Task {
@@ -115,7 +123,7 @@ enum DebugTools {
         for metric in app.dropdown.sections {
             app.dropdown.clicked(metric)
             await wait(3.5)
-            print(metric.rawValue, app.dropdown.apps.map { $0.map { "\($0.name) \(Format.appUse($0.value, metric))" }.joined(separator: ", ") } ?? "no list")
+            print(metric.rawValue, app.dropdown.apps(for: metric).map { $0.map { "\($0.name) \(Format.appUse($0.value, metric))" }.joined(separator: ", ") } ?? "no list")
             await capture(panel, backdrop, to: folder.appending(path: "\(metric.rawValue).png"))
         }
         print(app.dropdown.details, app.dropdown.facts)
@@ -128,6 +136,26 @@ enum DebugTools {
             if let window = app.settings.window { await captureAlone(window, to: folder.appending(path: "settings-\(tab).png")) }
         }
         print("item hidden by the notch:", app.menuBarItem.hiddenWidth, "of", app.menuBarItem.width)
+    }
+
+    private static func switching(_ app: AppDelegate, folder: URL) async {
+        await wait(1)
+        app.presenter.open()
+        await wait(0.5)
+        let model = app.dropdown!, panel = NSApp.windows.first { $0 is DropdownPanel }!
+        func point(_ metric: Metric) { model.pointerMoved(to: CGPoint(x: model.sectionFrames[metric]!.midX, y: model.sectionFrames[metric]!.midY)) }
+        panel.ignoresMouseEvents = true // so the real pointer can't interfere
+        var sizes: [Metric: CGSize] = [:]
+        for step in 0..<30 {
+            guard app.presenter.isOpen else { return print("FAIL closed by a click elsewhere") }
+            let metric = model.sections[[2, 3, 1, 4, 0, 5][step % 6] % model.sections.count], early = step % 12 < 6
+            point(metric)
+            await wait(early ? 0.25 : 1.2)
+            await captureAlone(panel, to: folder.appending(path: String(format: "%02d-\(metric.rawValue).png", step)))
+            if model.card != metric { print("FAIL", step, "shows", model.card?.rawValue ?? "nothing", "not", metric.rawValue) }
+            if early { sizes[metric] = model.cardSize } else if sizes[metric] != model.cardSize { print("FAIL", metric.rawValue, "changed size from", sizes[metric]!, "to", model.cardSize) }
+            print("frame", String(format: "%02d", step), metric.rawValue, Int(model.cardFrame.minX * 2), Int(model.cardFrame.minY * 2))
+        }
     }
 
     /// `statics -dump <seconds>` prints readings as they arrive, to compare with Apple's tools, and how often the menu bar item was redrawn.
