@@ -56,13 +56,23 @@ final class PanelPresenter: NSObject {
         guard !isOpen, let button = item.button, let itemWindow = button.window,
               let screen = itemWindow.screen ?? NSScreen.main else { return }
         let itemFrame = itemWindow.convertToScreen(button.convert(button.bounds, to: nil))
-        let placement = Placement(item: itemFrame, visibleFrame: screen.visibleFrame)
+        let placement = Placement(item: itemFrame, visibleFrame: visibleFrame(of: screen))
         willOpen(placement)
         panel.setFrame(placement.window, display: true)
         panel.makeKeyAndOrderFront(nil)
         itemPressed = false
         watchForClicks()
         log.debug("shown, has keyboard: \(self.panel.isKeyWindow)")
+    }
+
+    /// The part of the screen that the dropdown may use. Debug runs can pretend the screen is short with `-height <points>`.
+    private func visibleFrame(of screen: NSScreen) -> CGRect {
+        var frame = screen.visibleFrame
+        #if DEBUG
+        let height = UserDefaults.standard.double(forKey: "height")
+        if height > 0, height < frame.height { frame = CGRect(x: frame.minX, y: frame.maxY - height, width: frame.width, height: height) }
+        #endif
+        return frame
     }
 
     private func hide() {

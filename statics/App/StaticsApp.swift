@@ -18,7 +18,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var sampling: SamplingController!
     private(set) var dropdown: DropdownModel!
     private(set) var settings: SettingsWindow!
-    let preferences = Preferences()
+    let preferences = Preferences(store: AppDelegate.store)
+
+    /// Debug runs with `-data <folder>` mustn't change the real settings. Choices given as arguments still apply.
+    private static var store: UserDefaults {
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: "data") != nil {
+            let name = "com.rollokd.statics.debug"
+            UserDefaults.standard.removePersistentDomain(forName: name)
+            return UserDefaults(suiteName: name)!
+        }
+        #endif
+        return .standard
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard !isRunningTests else { return }

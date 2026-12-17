@@ -32,6 +32,7 @@ actor Sampler {
     private var sample = Sample()
     /// When the last update was taken. Nil after a sleep, so history isn't filled in for that time.
     private var lastUpdate: Date?
+    private var awake = AwakeCheck()
     private var everyMinute: ContinuousClock.Instant?
     private var lastSave = ContinuousClock.now
     private let deliver: @MainActor (Output) -> Void
@@ -44,12 +45,23 @@ actor Sampler {
 
     func start(_ pacing: Pacing) {
         self.pacing = pacing
-        // Speeds and CPU use need two counts, so take the first pair quickly instead of waiting a full interval.
+        takeFirstCounts()
+        run(after: Self.firstDelay)
+    }
+
+    /// Speeds and CPU use need two counts, so the first pair is taken quickly instead of waiting a full interval.
+    private static let firstDelay = Duration.milliseconds(500)
+
+    /// Any older counts are dropped. After a sleep, they would give a misleading average.
+    private func takeFirstCounts() {
+        cpu.reset()
+        network.reset()
+        storage.reset()
         _ = cpu.read()
         _ = network.read()
         _ = storage.read()
         lastUpdate = .now
-        run(after: .milliseconds(500))
+        awake = AwakeCheck()
     }
 
     func change(to pacing: Pacing) {
@@ -59,13 +71,7 @@ actor Sampler {
         run(after: .milliseconds(200))
     }
 
-    /// After a sleep, the old counts would give a misleading average.
-    func startAfresh() {
-        cpu.reset()
-        network.reset()
-        storage.reset()
-        start(pacing)
-    }
+    func startAfresh() { start(pacing) }
 
     func batteryChanged() async {
         sample.battery = battery.read()
@@ -106,6 +112,11 @@ actor Sampler {
     }
 
     private func tick() async -> Duration {
+        // The timer can fire before macOS says the Mac woke up.
+        guard awake.stayedAwake() else {
+            takeFirstCounts()
+            return Self.firstDelay
+        }
         sample.cpu = cpu.read()
         sample.gpu = gpu.read()
         sample.memory = memory.read()
