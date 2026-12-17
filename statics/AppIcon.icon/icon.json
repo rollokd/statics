@@ -1,0 +1,89 @@
+{
+  "fill": {
+    "linear-gradient": [
+      "display-p3:0.16000,0.17500,0.21000,1.00000",
+      "display-p3:0.05000,0.05500,0.07500,1.00000"
+    ]
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "bar1.svg",
+          "name": "bar1",
+          "glass": true
+        },
+        {
+          "image-name": "bar2.svg",
+          "name": "bar2",
+          "glass": true
+        },
+        {
+          "image-name": "bar3.svg",
+          "name": "bar3",
+          "glass": true
+        },
+        {
+          "image-name": "bar4.svg",
+          "name": "bar4",
+          "glass": true
+        },
+        {
+          "image-name": "bar5.svg",
+          "name": "bar5",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.35
+      }
+    },
+    {
+      "layers": [
+        {
+          "image-name": "track1.svg",
+          "name": "track1",
+          "glass": false
+        },
+        {
+          "image-name": "track2.svg",
+          "name": "track2",
+          "glass": false
+        },
+        {
+          "image-name": "track3.svg",
+          "name": "track3",
+          "glass": false
+        },
+        {
+          "image-name": "track4.svg",
+          "name": "track4",
+          "glass": false
+        },
+        {
+          "image-name": "track5.svg",
+          "name": "track5",
+          "glass": false
+        }
+      ],
+      "shadow": {
+        "kind": "none",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  }
+}

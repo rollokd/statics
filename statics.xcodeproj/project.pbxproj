@@ -142,6 +142,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_APP_SANDBOX = NO;
 				GENERATE_INFOPLIST_FILE = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				INFOPLIST_KEY_LSUIElement = YES;
 				SWIFT_OBJC_BRIDGING_HEADER = "statics/Readers/Private/DriveHealth.h";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
@@ -160,6 +161,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_APP_SANDBOX = NO;
 				GENERATE_INFOPLIST_FILE = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				INFOPLIST_KEY_LSUIElement = YES;
 				SWIFT_OBJC_BRIDGING_HEADER = "statics/Readers/Private/DriveHealth.h";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
