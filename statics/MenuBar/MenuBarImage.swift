@@ -204,7 +204,7 @@ struct MenuBarImage {
 
             // The number and bolt are cut out of the body.
             if !isLow { context.setBlendMode(.destinationOut) }
-            let font = NSFont.systemFont(ofSize: percent >= 100 ? 9 : 10.4, weight: .semibold)
+            let font = NSFont.systemFont(ofSize: percent < 100 ? 10.4 : charging ? 8 : 9, weight: .semibold)
             let number = showsNumber ? "\(percent)" : "", numberWidth = (number as NSString).size(withAttributes: [.font: font]).width
             let left = x + (bodyWidth - numberWidth - (charging ? 4.3 : 0)) / 2
             (number as NSString).draw(

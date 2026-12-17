@@ -113,7 +113,7 @@ private struct MenuBarSettings: View {
                             ForEach(choice.metric.menuBarStyles, id: \.self) { Text($0.name) }
                         }
                         .labelsHidden()
-                        .frame(width: 180)
+                        .frame(width: 190, alignment: .trailing)
                         .disabled(!choice.isOn)
                     }
                     .padding(.vertical, 3)

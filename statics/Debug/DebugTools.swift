@@ -8,6 +8,11 @@ import SwiftUI
 @MainActor
 enum DebugTools {
     static func run(with app: AppDelegate) -> Bool {
+        if let file = UserDefaults.standard.string(forKey: "styles") {
+            styles(file)
+            Task { NSApp.terminate(nil) }
+            return true
+        }
         // `-hold column`, or a metric's name, opens the dropdown and leaves it open, to measure what it costs.
         if let hold = UserDefaults.standard.string(forKey: "hold") {
             Task {
@@ -55,6 +60,10 @@ enum DebugTools {
         panel.sendEvent(key(53, "\u{1b}", in: panel)); await wait(0.3); report("Escape closes", open: false)
 
         presenter.open(); await wait(0.5)
+        await checkKeysAndPointer(app, panel)
+        if presenter.isOpen { presenter.close(); await wait(0.3) }
+
+        presenter.open(); await wait(0.5)
         NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
         await wait(0.3); report("display change closes", open: false)
 
@@ -74,7 +83,8 @@ enum DebugTools {
     private static func cards(_ app: AppDelegate, folder: URL) async {
         setvbuf(stdout, nil, _IOLBF, 0)
         await wait(UserDefaults.standard.double(forKey: "warmup") + 1)
-        NSApp.appearance = NSAppearance(named: UserDefaults.standard.bool(forKey: "light") ? .aqua : .darkAqua)
+        let light = UserDefaults.standard.bool(forKey: "light")
+        NSApp.appearance = NSAppearance(named: UserDefaults.standard.bool(forKey: "contrast") ? (light ? .accessibilityHighContrastAqua : .accessibilityHighContrastDarkAqua) : (light ? .aqua : .darkAqua))
         app.presenter.open()
         let panel = NSApp.windows.first { $0 is DropdownPanel }!
         let backdrop = NSPanel(contentRect: panel.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -132,6 +142,114 @@ enum DebugTools {
         NSGraphicsContext.current?.flushGraphics()
         try? bitmap.representation(using: .png, properties: [:])!.write(to: URL(filePath: file))
         print("item", dark.size.width, "points wide")
+    }
+
+    private static func expect(_ what: String, _ passed: Bool, _ details: Any = "") { print(passed ? "PASS" : "FAIL", what, details) }
+
+    /// Sends made-up key and pointer events straight to the dropdown's window.
+    private static func checkKeysAndPointer(_ app: AppDelegate, _ panel: NSWindow) async {
+        let model = app.dropdown!
+        func press(_ character: Int, _ code: UInt16) async {
+            panel.sendEvent(key(code, String(UnicodeScalar(character)!), in: panel))
+            await wait(0.3)
+        }
+        await press(NSDownArrowFunctionKey, 125); expect("down opens the first card", model.card == model.sections.first)
+        await press(NSDownArrowFunctionKey, 125); expect("down moves on", model.card == model.sections[1])
+        await press(NSRightArrowFunctionKey, 124); expect("right goes into the card", model.focus.zone == .graph && model.bar != nil)
+        let bar = model.bar!
+        await press(NSLeftArrowFunctionKey, 123); expect("left steps back a bar", model.bar == bar - 1)
+        await press(9, 48); expect("tab goes to the ranges", model.focus.zone == .ranges && model.bar == nil)
+        let range = model.preferences.range(model.card!)
+        await press(NSRightArrowFunctionKey, 124); expect("right picks a longer range", model.preferences.range(model.card!) != range)
+        model.preferences.setRange(range, for: model.card!)
+        await press(27, 53); expect("Escape closes the card first", model.card == nil && app.presenter.isOpen)
+
+        // The same points a mouse would pass through, with y going down.
+        func section(_ metric: Metric) -> CGPoint { CGPoint(x: model.sectionFrames[metric]!.midX, y: model.sectionFrames[metric]!.midY) }
+        model.pointerMoved(to: section(.cpu)); expect("pointing at a section opens its card at once", model.card == .cpu)
+        await wait(0.4)
+        expect("the card's place is known", model.cardFrame.width == Layout.cardGlassWidth && model.cardFrame.maxX == model.columnFrame.minX - Layout.gap, model.cardFrame)
+        model.pointerMoved(to: section(.memory)); expect("moving down switches at once", model.card == .memory)
+        await wait(0.4)
+        model.pointerMoved(to: CGPoint(x: model.cardFrame.midX, y: model.cardFrame.midY)); await wait(0.5)
+        expect("the card stays open under the pointer", model.card == .memory)
+        model.pointerMoved(to: CGPoint(x: 5, y: model.columnFrame.maxY + 60)); await wait(0.4)
+        expect("leaving closes the card", model.card == nil)
+
+        print("VoiceOver would read:")
+        await describeDropdown()
+        model.clicked(.network); await wait(1)
+        print("and with the network card open:")
+        await describeDropdown()
+        await press(27, 53)
+    }
+
+    /// Reads the dropdown the way VoiceOver does. Asked from another thread, because the main one has to answer.
+    private static func describeDropdown() async {
+        let lines = await Task.detached { () -> [String] in
+            var lines: [String] = []
+            func get(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+                var value: CFTypeRef?
+                let error = AXUIElementCopyAttributeValue(element, name as CFString, &value)
+                if error == .apiDisabled || error == .cannotComplete { lines.append("no answer for \(name): \(error.rawValue)") }
+                return value
+            }
+            func walk(_ element: AXUIElement, _ depth: Int) {
+                let words = [kAXRoleAttribute, kAXDescriptionAttribute, kAXValueAttribute, kAXHelpAttribute].compactMap { get(element, $0).map { "\($0)" } }.filter { !$0.isEmpty }
+                if words.count > 1 { lines.append(String(repeating: "  ", count: depth) + words.joined(separator: " | ")) }
+                if depth < 12 { (get(element, kAXChildrenAttribute) as? [AXUIElement])?.forEach { walk($0, depth + 1) } }
+            }
+            let app = AXUIElementCreateApplication(getpid())
+            AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+            (get(app, kAXWindowsAttribute) as? [AXUIElement])?.forEach { walk($0, 0) }
+            AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanFalse)
+            return lines
+        }.value
+        print(lines.isEmpty ? "nothing" : lines.joined(separator: "\n"))
+    }
+
+    /// `statics -styles <file>` draws every menu bar style with sample readings, on dark and light.
+    static func styles(_ file: String) {
+        var sample = Sample()
+        let tiers = [CoreTier(name: "Efficiency", role: .efficiency), CoreTier(name: "Performance", role: .performance)]
+        sample.cpu = CPUReading(user: 0.4, system: 0.1, cores: (0..<12).map { .init(tier: $0 < 4 ? 0 : 1, usage: Double(($0 * 37) % 100) / 100) }, tiers: tiers)
+        sample.gpu = GPUReading(usage: 0.31, memory: nil)
+        sample.memory = MemoryReading(app: 14, wired: 3, compressed: 3, total: 32)
+        sample.network = NetworkReading(connection: .wifi, speed: .init(down: 24_900_000, up: 4_000_000))
+        sample.volumes = [Volume(name: "Disk", total: 994_000_000_000, free: 378_000_000_000, purgeable: 0)]
+        let recent = Dictionary(uniqueKeysWithValues: Metric.allCases.map { metric in
+            (metric, (0..<44).map { index -> GraphBar? in
+                let value = Double((index * 29) % 80) / 100
+                return metric == .network ? GraphBar(first: value * 2e7, second: value * 8e6) : GraphBar(first: value, second: 0.1)
+            })
+        })
+        var rows: [MenuBarContent] = []
+        func add(_ choices: [MenuBarChoice], labels: MenuBarLabels = .text, colours: ColourSet = .spectrum, oneColour: Bool = false, charge: Double = 0.75, _ state: BatteryReading.State = .onBattery) {
+            sample.battery = BatteryReading(charge: charge, state: state, minutesLeft: 100)
+            rows.append(MenuBarContent(sample: sample, recent: recent, watts: 18.7, choices: choices, labels: labels, colours: colours, isOneColour: oneColour))
+        }
+        func all(_ index: Int) -> [MenuBarChoice] { MenuBarChoice.standard.map { .init(metric: $0.metric, isOn: true, style: $0.metric.menuBarStyles[min(index, $0.metric.menuBarStyles.count - 1)]) } }
+        add(MenuBarChoice.standard)
+        for index in 0..<3 { add(all(index)) }
+        add(all(0), labels: .icons); add(all(1), labels: .none, colours: .duo); add(all(0), colours: .mono); add(all(0), oneColour: true)
+        for (charge, state) in [(1, .full), (0.43, .charging), (0.2, .onBattery), (0.07, .onBattery), (1, .charging)] as [(Double, BatteryReading.State)] {
+            add([.init(metric: .battery, isOn: true, style: .batteryWithNumber), .init(metric: .battery, isOn: true, style: .batteryOnly)], charge: charge, state)
+        }
+        add([])
+        let view = Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
+            ForEach(rows.indices, id: \.self) { row in
+                GridRow {
+                    ForEach([true, false], id: \.self) { dark in
+                        Image(nsImage: MenuBarImage(rows[row], dark: dark).image()).renderingMode(.original).padding(6)
+                            .frame(width: 480, alignment: .leading).background(Color(white: dark ? 0.2 : 0.85))
+                    }
+                }
+            }
+        }
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 2
+        guard let image = renderer.cgImage else { return print("FAIL nothing drawn") }
+        try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])!.write(to: URL(filePath: file))
     }
 
     private static func captureAlone(_ window: NSWindow, to url: URL) async {

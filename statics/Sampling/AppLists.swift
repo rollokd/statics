@@ -79,7 +79,7 @@ actor AppLists {
             byProcess = Self.rates(from: old, to: new)
         }
         names.keep(Set(new.totals.values.map(\.pid)))
-        return Self.busiest(byProcess.compactMap { pid, value in names.app(for: pid).map { ($0, value) } })
+        return Self.busiest(byProcess.compactMap { pid, value in names.app(for: pid).map { ($0, value) } }, atLeast: metric.leastAppUse)
     }
 
     /// Change each second, by process. Anything new since the last reading waits for the next one.
@@ -92,12 +92,24 @@ actor AppLists {
         return result
     }
 
-    /// Adds up the processes of each app, and keeps the five busiest.
-    static func busiest(_ processes: [(app: ProcessNames.App, value: Double)]) -> [AppUse] {
+    /// Adds up the processes of each app, and keeps the five busiest. Apps that would show as 0 are left out.
+    static func busiest(_ processes: [(app: ProcessNames.App, value: Double)], atLeast least: Double = 0) -> [AppUse] {
         var apps: [String: AppUse] = [:]
         for (app, value) in processes {
             apps[app.id, default: AppUse(id: app.id, name: app.name, path: app.path, value: 0)].value += value
         }
-        return Array(apps.values.sorted { ($0.value, $1.id) > ($1.value, $0.id) }.prefix(5))
+        return Array(apps.values.filter { $0.value >= least }.sorted { ($0.value, $1.id) > ($1.value, $0.id) }.prefix(5))
+    }
+}
+
+private extension Metric {
+    /// The smallest use that doesn't round to nothing.
+    var leastAppUse: Double {
+        switch self {
+        case .cpu, .gpu: 0.0005
+        case .network, .storage: 500
+        case .memory: 1_048_576
+        case .battery: 0.005
+        }
     }
 }

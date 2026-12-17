@@ -57,13 +57,18 @@ final class SamplingController {
         if open {
             dropdown.show(live, power: power.change)
             readFacts()
-            Task { [power] in await power.lookUpIfNeeded() }
         } else { watchApps(nil) }
         Task { [sampler] in await sampler.setOpen(open) }
     }
 
     /// Reads the busiest apps for the card that is open.
     func watchApps(_ metric: Metric?) {
+        if metric == .battery {
+            Task { [power, live, dropdown] in
+                await power.lookUpIfNeeded()
+                if dropdown.isOpen { dropdown.show(live, power: power.change) }
+            }
+        }
         Task { [apps, pacing] in await apps.watch(metric, every: pacing.seconds) }
     }
 
@@ -121,7 +126,7 @@ final class PowerTracker {
 
     func macWoke() { slept = true }
 
-    /// Looks in macOS's power log if we weren't watching. That is slow, so it waits until the dropdown is opened.
+    /// Looks in macOS's power log if we weren't watching. That is slow, so it waits until the battery card is opened.
     func lookUpIfNeeded() async {
         guard needsLookup, isOnBattery != nil else { return }
         needsLookup = false

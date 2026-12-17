@@ -12,10 +12,19 @@ private struct GlassPanel: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var colorScheme
 
+    /// Debug runs can use `-opaque YES`, to see what Reduce Transparency looks like without changing the Mac's settings.
+    private static var isForcedOpaque: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "opaque")
+        #else
+        false
+        #endif
+    }
+
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: Layout.panelRadius, style: .continuous)
         let padded = content.padding(Layout.panelPadding).clipShape(shape)
-        if reduceTransparency {
+        if reduceTransparency || Self.isForcedOpaque {
             padded
                 .background(Color(nsColor: .windowBackgroundColor), in: shape)
                 .overlay(shape.strokeBorder(Color.primary.opacity(0.2), lineWidth: 1))

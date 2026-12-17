@@ -14,7 +14,7 @@ struct ProcessNames {
     mutating func app(for pid: pid_t) -> App? {
         let path = Self.path(of: pid)
         if let known = known[pid], known.path == path { return known.app }
-        var app = Self.app(path: path)
+        var app = Self.parent(of: pid) == getpid() ? Self.app(path: Self.path(of: getpid())) : Self.app(path: path)
         // Helpers outside their app's folder, such as Safari's web pages, say which process they work for.
         if path.contains(".xpc/"), app?.path == nil, let owner = Self.responsiblePID?(pid), owner > 0, owner != pid,
            let owning = Self.app(path: Self.path(of: owner)), owning.path != nil { app = owning }
@@ -41,6 +41,13 @@ struct ProcessNames {
         var buffer = [UInt8](repeating: 0, count: 4 * Int(MAXPATHLEN))
         let length = proc_pidpath(pid, &buffer, UInt32(buffer.count))
         return length > 0 ? String(decoding: buffer.prefix(Int(length)), as: UTF8.self) : ""
+    }
+
+    /// Tools that statics runs count as statics.
+    private static func parent(of pid: pid_t) -> pid_t? {
+        var info = proc_bsdshortinfo()
+        let size = Int32(MemoryLayout<proc_bsdshortinfo>.size)
+        return proc_pidinfo(pid, PROC_PIDT_SHORTBSDINFO, 0, &info, size) == size ? pid_t(info.pbsi_ppid) : nil
     }
 
     private static func name(of pid: pid_t) -> String? {
