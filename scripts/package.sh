@@ -1,9 +1,9 @@
 #!/bin/bash
 # Builds the Release app and puts it in build/statics.dmg.
-# The result isn't notarized, so other Macs will refuse to open it until signing is set up.
+# The result isn't notarized, so other Macs ask for "Open Anyway" in System Settings the first time.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-xcodebuild -project statics.xcodeproj -scheme statics -configuration Release -derivedDataPath build -quiet build
+xcodebuild -project statics.xcodeproj -scheme statics -configuration Release -packageAuthorizationProvider netrc -derivedDataPath build -quiet build
 app=build/Build/Products/Release/statics.app
 codesign --verify --strict "$app"
 folder=$(mktemp -d)

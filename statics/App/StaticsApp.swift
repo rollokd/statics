@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var sampling: SamplingController!
     private(set) var dropdown: DropdownModel!
     private(set) var settings: SettingsWindow!
+    let updater = Updater()
     let preferences = Preferences(store: AppDelegate.store)
 
     /// Debug runs with `-data <folder>` mustn't change the real settings. Choices given as arguments still apply.
@@ -34,11 +35,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard !isRunningTests else { return }
-        let menu = AppMenu()
+        let menu = AppMenu(updater: updater)
         dropdown = DropdownModel(preferences: preferences)
         sampling = SamplingController(file: historyFile, dropdown: dropdown)
         menuBarItem = MenuBarItem(menu: menu, live: sampling.live, preferences: preferences)
-        settings = SettingsWindow(preferences: preferences, item: menuBarItem)
+        settings = SettingsWindow(preferences: preferences, item: menuBarItem, updater: updater)
 
         let content = NSHostingController(rootView: DropdownView(model: dropdown, menu: menu))
         content.sizingOptions = []
@@ -66,6 +67,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if DEBUG
         if DebugTools.run(with: self) { return }
         #endif
+        // While the welcome card is asking about updates, Sparkle mustn't ask too.
+        updater.start()
         if !preferences.hasSeenWelcome { openOnFirstLaunch() }
     }
 

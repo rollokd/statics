@@ -13,7 +13,7 @@ What was built, what was measured, and what didn't work. The commits hold the de
 | 5. History | Done. Not yet run for a full day |
 | 6. Settings and first launch | Done. "Open at login" has never been switched on |
 | 7. Accessibility | Built. VoiceOver text and looks checked from inside the app, never with the system settings on |
-| 8. Public release | Draft icon, licence and a local DMG. No signing, updates or tap |
+| 8. Public release | Draft icon, licence, DMG and updates. No Apple certificate or tap |
 
 ## Cost
 
@@ -62,6 +62,14 @@ The extra wakeups seen once in the prototype never came back.
 - "Plugged in for" agreed with the power log.
 - Not yet compared side by side with Activity Monitor.
 
+## Updates checked
+
+With a throwaway key, a separate bundle identifier and a local server:
+
+- 0.9.0 updated itself to 0.9.1, both when quitting and from the Install button. History was saved first, and the new version opened by itself.
+- A feed with one changed word was refused, and so was a download with one changed byte.
+- Not yet tried from GitHub, or on a Mac that isn't this one.
+
 ## What we tried that didn't work
 
 | Tried | What happened | Now |
@@ -80,6 +88,8 @@ The extra wakeups seen once in the prototype never came back.
 | Sliding from one card to the next | Two sheets of moving glass took six times the GPU time of switching at once | Only opening and closing a card slide |
 | Starting the app list as soon as a card opens | Passing over the battery section started a six-second search of the power log | Lists wait 0.15 s and the search 0.3 s, and going back to a card shows its last list |
 | Taking pictures of the dropdown with nothing behind it | The glass showed pale smears that are not on screen | Pictures are taken over a background |
+| Asking macOS to make statics active before showing a window | It refused, and Settings opened behind the app in use | The window is ordered to the front as well. `-check` tests it |
+| Searching the power log with `grep` through a shell | `pmset` and `grep` appeared in "Your apps" on the battery card | statics searches the log itself |
 | Lightening the menu bar's colours by 28% | They looked faint and didn't match the dropdown | Same colours in both |
 
 ## Differences from the spec

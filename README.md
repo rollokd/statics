@@ -22,7 +22,9 @@ xcodebuild -project statics.xcodeproj -scheme statics -configuration Release -de
 open build/Build/Products/Release/statics.app
 ```
 
-To run the tests, use `-configuration Debug` and replace the last `build` with `test`. `scripts/package.sh` makes a DMG for your own use.
+To run the tests, use `-configuration Debug` and replace the last `build` with `test`. `scripts/package.sh` makes a DMG for your own use. `scripts/release.sh` also makes the signed update feed, and needs the owner's signing key.
+
+If Xcode asks for your GitHub password while fetching Sparkle, choose Deny. It isn't needed.
 
 ### Check it without clicking
 
@@ -46,4 +48,4 @@ To measure the cost, compile `scripts/meter.c` with `clang` and run it with a nu
 
 ## Licence
 
-[MIT](LICENSE)
+[MIT](LICENSE). [Sparkle](https://sparkle-project.org), which installs updates, has [its own](THIRD_PARTY_NOTICES).

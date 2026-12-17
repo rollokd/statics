@@ -334,7 +334,7 @@ All of these worked without admin rights on one M2 Max with macOS 27.3. The rese
 | Battery charge and time | `IOPowerSources` | -1 means macOS is still calculating |
 | Battery health | `system_profiler` | Matches System Information |
 | Battery cycles and temperature | `AppleSmartBattery` registry | Keys moved on macOS 27, so try both places |
-| Time off charger | Power change events | On first launch, look once in `pmset -g log`. It took 4.6 s of processor time |
+| Time off charger | Power change events | On first launch, look once in `pmset -g log`. It took 4.6 s of processor time. The same log fills in the charge graph for times statics wasn't running |
 | Uptime | `kern.boottime` | – |
 
 IOReport, SMC, `nettop` and the registry keys are private or undocumented. They can break in any macOS update, so test each one on every beta.
@@ -346,7 +346,7 @@ Details are in [the distribution report](research/distribution.md).
 1. **Personal build first.** Built locally, with no cost and no security prompts.
 2. **Before going public:** join Apple's developer programme at 99 USD a year. The owner's legal name will be visible in the app's signature.
 3. **First public release:** a signed and notarized DMG on GitHub Releases, plus a personal Homebrew tap using the same file: `brew install --cask rollokd/tap/statics`.
-4. **Updates:** Sparkle, with the owner's signing key backed up. The Homebrew entry declares `auto_updates true`.
+4. **Updates:** Sparkle, with the owner's signing key backed up. The feed and every download are signed, and statics refuses anything else. Without an Apple certificate, losing the key means everyone must reinstall by hand. Downloads are in the public repository `rollokd/statics-releases`. A version found by an automatic check waits in the menu and colours the gear, rather than opening a window. The Homebrew entry declares `auto_updates true`.
 5. **Later:** apply to the official Homebrew repository at 225 stars, or 75 if someone else submits it.
 
 **Licence:** MIT, with a `THIRD_PARTY_NOTICES` file for any copied code. Don't copy from GPL projects. For temperature sensors, don't copy the Stats project's `bridge.h`, because its origin is unclear.

@@ -17,7 +17,10 @@ struct Column: View {
             }
             HStack {
                 Spacer()
-                GearButton(menu: menu).frame(width: 24, height: 20)
+                GearButton(menu: menu, hasUpdate: menu.updater.waitingVersion != nil)
+                    .frame(width: 44, height: 34)
+                    // Easier to hit than it looks, without taking more room.
+                    .padding(.horizontal, -10).padding(.vertical, -7)
             }
         }
         .frame(width: Layout.columnWidth)
@@ -27,7 +30,7 @@ struct Column: View {
 
     private var sections: some View {
         VStack(spacing: Layout.gap) {
-            if !model.preferences.hasSeenWelcome { WelcomeSection(preferences: model.preferences) }
+            if !model.preferences.hasSeenWelcome { WelcomeSection(preferences: model.preferences, updater: menu.updater) }
             ForEach(model.sections) { metric in
                 Section(model: model, metric: metric).id(metric)
             }
@@ -300,17 +303,19 @@ extension Metric {
 /// Opens the same menu as a right-click on the menu bar item.
 private struct GearButton: NSViewRepresentable {
     let menu: AppMenu
+    let hasUpdate: Bool
 
     func makeNSView(context: Context) -> NSButton {
         let image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: "Menu")!
         let button = NSButton(image: image, target: context.coordinator, action: #selector(Coordinator.open))
         button.isBordered = false
-        button.contentTintColor = .secondaryLabelColor
-        button.setAccessibilityLabel("Settings, About and Quit")
         return button
     }
 
-    func updateNSView(_ button: NSButton, context: Context) {}
+    func updateNSView(_ button: NSButton, context: Context) {
+        button.contentTintColor = hasUpdate ? .controlAccentColor : .secondaryLabelColor
+        button.setAccessibilityLabel(hasUpdate ? "Update available. Settings, About and Quit" : "Settings, About and Quit")
+    }
     func makeCoordinator() -> Coordinator { Coordinator(menu: menu) }
 
     @MainActor final class Coordinator: NSObject {

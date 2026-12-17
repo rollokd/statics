@@ -6,18 +6,20 @@ import SwiftUI
 final class SettingsWindow: NSObject, NSWindowDelegate {
     private let preferences: Preferences
     private let item: MenuBarItem
+    private let updater: Updater
     private(set) var window: NSWindow?
 
-    init(preferences: Preferences, item: MenuBarItem) {
+    init(preferences: Preferences, item: MenuBarItem, updater: Updater) {
         self.preferences = preferences
         self.item = item
+        self.updater = updater
     }
 
     func show() {
         if window == nil {
             let tabs = NSTabViewController()
             tabs.tabStyle = .toolbar
-            tabs.addTabViewItem(tab("General", "gearshape", GeneralSettings(preferences: preferences)))
+            tabs.addTabViewItem(tab("General", "gearshape", GeneralSettings(preferences: preferences, updater: updater)))
             tabs.addTabViewItem(tab("Menu Bar", "menubar.rectangle", MenuBarSettings(preferences: preferences, item: item)))
             tabs.addTabViewItem(tab("Dropdown", "rectangle.grid.1x2", DropdownSettings(preferences: preferences)))
             let window = NSWindow(contentViewController: tabs)
@@ -28,8 +30,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             window.center()
             self.window = window
         }
-        NSApp.activate()
-        window?.makeKeyAndOrderFront(nil)
+        window?.bringToFront()
     }
 
     /// Shows one tab, for checks.
@@ -49,8 +50,19 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     }
 }
 
+extension NSWindow {
+    /// macOS may refuse to make a menu bar app the active one. Then an ordinary window would open behind the app in use.
+    func bringToFront() {
+        collectionBehavior.insert(.moveToActiveSpace)
+        NSApp.activate()
+        makeKeyAndOrderFront(nil)
+        orderFrontRegardless()
+    }
+}
+
 private struct GeneralSettings: View {
     @Bindable var preferences: Preferences
+    @Bindable var updater: Updater
     @State private var opensAtLogin = LoginItem.isOn
     @State private var loginFailed = false
 
@@ -75,6 +87,12 @@ private struct GeneralSettings: View {
                 Picker("Colours", selection: $preferences.colours) { ForEach(ColourSet.allCases, id: \.self) { Text($0.name).tag($0) } }
                     .pickerStyle(.segmented)
                 Picker("Temperature", selection: $preferences.temperatureUnit) { ForEach(TemperatureUnit.allCases, id: \.self) { Text($0.name).tag($0) } }
+            }
+            if Updater.isAvailable {
+                Section {
+                    Toggle("Check for updates automatically", isOn: $updater.checksAutomatically)
+                    LabeledContent("Version \(Updater.version)") { Button("Check Now") { updater.check() } }
+                }
             }
         }
         .formStyle(.grouped)

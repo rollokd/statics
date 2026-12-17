@@ -7,7 +7,7 @@ private let log = Logger(subsystem: "com.rollokd.statics", category: "history")
 struct HistoryFile: Sendable {
     let folder: URL
 
-    static let standard = HistoryFile(folder: URL.applicationSupportDirectory.appending(path: "com.rollokd.statics"))
+    static let standard = HistoryFile(folder: URL.applicationSupportDirectory.appending(path: Bundle.main.bundleIdentifier ?? "com.rollokd.statics"))
 
     private var history: URL { folder.appending(path: "history.data") }
     private var totals: URL { folder.appending(path: "network-today.json") }
