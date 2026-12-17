@@ -15,8 +15,8 @@ final class DropdownModel {
     private(set) var totals: DayTotals?
     private(set) var powerChange: PowerTracker.Change?
     var facts = Facts()
-    /// Kept with its metric, so one card can never show another card's list.
-    private var appList: (metric: Metric, apps: [AppUse])?
+    /// The last list for each card, shown on going back to it until a new one arrives.
+    private var appLists: [Metric: (apps: [AppUse], at: ContinuousClock.Instant)] = [:]
 
     private(set) var isOpen = false
     private(set) var focus = CardFocus()
@@ -66,11 +66,16 @@ final class DropdownModel {
     }
 
     func show(_ list: [AppUse], for metric: Metric) {
-        if metric == card, apps(for: metric) != list { appList = (metric, list) }
+        appLists[metric] = (list, .now)
     }
 
     /// Nil until the list has been read.
-    func apps(for metric: Metric) -> [AppUse]? { appList?.metric == metric ? appList?.apps : nil }
+    func apps(for metric: Metric) -> [AppUse]? { appLists[metric]?.apps }
+
+    /// Lists older than a minute say too little about now.
+    func forgetOldApps(at time: ContinuousClock.Instant = .now) {
+        appLists = appLists.filter { time - $0.value.at < .seconds(60) }
+    }
 
     // MARK: Opening and closing
 
@@ -147,13 +152,14 @@ final class DropdownModel {
         var next = focus
         body(&next)
         if next.shown != focus.shown {
-            // Before the new card is drawn. It would miss a change made in the same moment, and keep the old card's readings.
+            // Before the new card is drawn. It would miss a change made in the same moment, and show what was there before.
             bar = nil
-            appList = nil
+            forgetOldApps()
         }
         if next != focus {
-            let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || !animated || next.shown == focus.shown
-            withAnimation(still ? nil : .snappy(duration: before == nil || next.shown == nil ? 0.16 : 0.1)) { focus = next }
+            // Only opening and closing a card move. Sliding from card to card took six times the GPU time.
+            let moves = animated && (next.shown == nil) != (focus.shown == nil) && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            withAnimation(moves ? .snappy(duration: 0.16) : nil) { focus = next }
         }
         if card != before { onCardChange(card) }
         timer?.cancel()

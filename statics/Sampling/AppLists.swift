@@ -4,6 +4,8 @@ import Foundation
 actor AppLists {
     private var names = ProcessNames()
     private var loop: Task<Void, Never>?
+    /// The last count for each metric, so going back to a card needs one new reading instead of two.
+    private var counts: [Metric: Count] = [:]
     private var othersMemory: (bytes: [pid_t: UInt64], at: ContinuousClock.Instant)?
     private let deliver: @MainActor (Metric, [AppUse]) -> Void
 
@@ -15,18 +17,40 @@ actor AppLists {
         loop = nil
         guard let metric else { return }
         loop = Task(priority: .utility) { [weak self] in
-            var last: Count?
-            // Most lists need two readings, so take the second one soon.
-            var delay = Duration.milliseconds(600)
-            while !Task.isCancelled {
-                guard let count = await self?.count(metric) else { return }
-                if let list = await self?.list(metric, from: last, to: count), !Task.isCancelled { await self?.deliver(metric, list) }
-                last = count
+            // Reading can mean running one of Apple's tools, so don't start for a card the pointer only passes.
+            var delay = await Duration.seconds(self?.delayBeforeReading(metric) ?? 0)
+            var isFirst = true
+            while true {
                 do { try await Task.sleep(for: delay, tolerance: delay / 10) } catch { return }
-                delay = .seconds(seconds)
+                guard let isComplete = await self?.read(metric, isFirst: isFirst) else { return }
+                isFirst = false
+                // Most lists need two readings, so take the second one soon.
+                delay = isComplete ? .seconds(seconds) : .milliseconds(600)
             }
         }
     }
+
+    static let passingDelay = 0.15
+    /// Rates over less time than this are too rough, and over more time are too old.
+    static let usefulGap = 0.5...10.0
+
+    private func delayBeforeReading(_ metric: Metric) -> Double {
+        guard metric != .memory, let last = counts[metric] else { return Self.passingDelay }
+        return max(Self.passingDelay, Self.usefulGap.lowerBound - (Self.now - last.time))
+    }
+
+    /// Returns false if the list needs another reading first.
+    private func read(_ metric: Metric, isFirst: Bool) async -> Bool {
+        let count = await count(metric)
+        // The card may have been open a moment ago, or last week.
+        let last = counts[metric].flatMap { !isFirst || Self.usefulGap.contains(count.time - $0.time) ? $0 : nil }
+        counts[metric] = count
+        guard let list = list(metric, from: last, to: count) else { return false }
+        if !Task.isCancelled { await deliver(metric, list) }
+        return true
+    }
+
+    private static var now: Double { Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) / 1e9 }
 
     /// Running totals by process. Memory is not a running total, so it is used as it is.
     struct Count {
@@ -55,7 +79,7 @@ actor AppLists {
         case .battery:
             totals = Self.keyed(ProcessUsage.all().mapValues(\.joules))
         }
-        return Count(time: Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) / 1e9, totals: totals)
+        return Count(time: Self.now, totals: totals)
     }
 
     private static func keyed(_ values: [pid_t: Double]) -> [UInt64: (pid: pid_t, value: Double)] {

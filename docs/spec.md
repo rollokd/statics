@@ -131,7 +131,7 @@ The menu bar uses the same colours as the dropdown. On chips with a third core t
 
 ### Rules for every metric
 
-- **App lists** show the five busiest apps, with helper processes grouped under their app. They update only while that card is open.
+- **App lists** show the five busiest apps, with helper processes grouped under their app. They update only while that card is open. Going back to a card shows its last list, if it is under a minute old, until a new one arrives.
 - **"Your apps"** is the title for storage and battery, because macOS only lets us see the user's own apps there.
 - **A temporary gap shows a dash.** Never show 0 for a missing reading.
 - **A reading this Mac can never provide is hidden.**

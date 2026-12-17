@@ -28,6 +28,19 @@ Release build, updating every 2 seconds. CPU is a share of one core, and it shif
 
 Open figures leave out Apple's tools that the app lists run. `ps` adds about 1% on the CPU card. `nettop` adds about 10 ms per update on the network card, and `top` about half a second each minute on the memory card.
 
+### Moving between cards
+
+Shares of one core while switching four times a second, from `-sweep 12`. WindowServer draws the glass, and other apps use it too: it was at about 25% CPU and 4% GPU with only the column open.
+
+| | Sliding between cards | Switching at once |
+|---|---|---|
+| statics | 23% | 18% |
+| WindowServer, CPU | 46% | 24% |
+| WindowServer, GPU | 32% | 6% |
+| Switches that showed an app list | 8 of 46 | 46 of 46 |
+
+Drawing a new card takes about 40 ms of processor time, spread across SwiftUI's layout with no single slow part. At one switch a second, statics uses 7% and Apple's tools 6%.
+
 A two-hour run with the dropdown closed stayed at 1.1% and 1.9 mW, and memory stayed at 18 MB. History was saved every five minutes and read back without gaps.
 
 The extra wakeups seen once in the prototype never came back.
@@ -52,13 +65,16 @@ The extra wakeups seen once in the prototype never came back.
 | Setting a high-contrast appearance to test that look | SwiftUI ignored it | A debug argument switches the look on |
 | Moving the real pointer by code to test hover | No movement arrived. A control program showed that no app gets it | Jumps in from outside, which does arrive |
 | Trusting macOS's wake message to skip sleep in history | The timer can fire first, and would fill the whole sleep with one average | Each update compares the clock with the time spent awake |
-| Clearing the app list just after switching cards | The new card was already drawn with the old list, so GPU showed memory in bytes as "379217085600%" until its own list arrived | Each list is kept with its metric and cleared before the switch. `-switching` checks it |
-| Checking each card only after a few seconds | It hid the fault above | Cards are also pictured 0.25 s after a switch |
+| Clearing the app list just after switching cards | The new card was already drawn with the old list, so GPU showed memory in bytes as "379217085600%" until its own list arrived | Each list is kept with its metric. `-switching` checks it |
+| Checking each card only after a few seconds | It hid the fault above | Cards are also pictured 0.05 s after a switch |
+| Sliding from one card to the next | Two sheets of moving glass took six times the GPU time of switching at once | Only opening and closing a card slide |
+| Starting the app list as soon as a card opens | Passing over the battery section started a six-second search of the power log | Lists wait 0.15 s and the search 0.3 s, and going back to a card shows its last list |
+| Taking pictures of the dropdown with nothing behind it | The glass showed pale smears that are not on screen | Pictures are taken over a background |
 | Lightening the menu bar's colours by 28% | They looked faint and didn't match the dropdown | Same colours in both |
 
 ## Differences from the spec
 
 - **Charger history** is looked up when the battery card first opens, not on first launch.
-- **Card transitions** slide 36 points unless Reduce Motion is on, then they only fade.
+- **Card transitions** slide 36 points when a card opens or closes, unless Reduce Motion is on. Moving from card to card has no animation.
 - **The readers have no shared protocol.** Views take plain values, so tests and pictures use sample data without one.
 - **macOS 26** builds and has its own code path, but has never been run.

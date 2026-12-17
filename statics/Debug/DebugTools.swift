@@ -21,6 +21,14 @@ enum DebugTools {
             }
             return true
         }
+        // `-sweep <seconds>` measures each pace of moving between cards for that long. `-lists NO` leaves the app lists out.
+        if let seconds = UserDefaults.standard.string(forKey: "sweep").flatMap(Double.init) {
+            Task {
+                await sweep(app, for: seconds)
+                NSApp.terminate(nil)
+            }
+            return true
+        }
         // `-asleep <seconds>` tells the app that the display is asleep for that long, without locking the Mac.
         if let seconds = UserDefaults.standard.string(forKey: "asleep").flatMap(Double.init) {
             Task {
@@ -113,11 +121,7 @@ enum DebugTools {
         NSApp.appearance = NSAppearance(named: UserDefaults.standard.bool(forKey: "light") ? .aqua : .darkAqua)
         app.presenter.open()
         let panel = NSApp.windows.first { $0 is DropdownPanel }!
-        let backdrop = NSPanel(contentRect: panel.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        backdrop.contentView = NSHostingView(rootView: LinearGradient(colors: [.indigo, .purple, .orange], startPoint: .top, endPoint: .bottom))
-        backdrop.level = .floating
-        backdrop.isReleasedWhenClosed = false
-        backdrop.orderFront(nil)
+        let backdrop = gradientBackdrop(under: panel)
         await wait(1)
         await capture(panel, backdrop, to: folder.appending(path: "column.png"))
         for metric in app.dropdown.sections {
@@ -145,16 +149,64 @@ enum DebugTools {
         let model = app.dropdown!, panel = NSApp.windows.first { $0 is DropdownPanel }!
         func point(_ metric: Metric) { model.pointerMoved(to: CGPoint(x: model.sectionFrames[metric]!.midX, y: model.sectionFrames[metric]!.midY)) }
         panel.ignoresMouseEvents = true // so the real pointer can't interfere
+        let backdrop = gradientBackdrop(under: panel)
         var sizes: [Metric: CGSize] = [:]
         for step in 0..<30 {
             guard app.presenter.isOpen else { return print("FAIL closed by a click elsewhere") }
             let metric = model.sections[[2, 3, 1, 4, 0, 5][step % 6] % model.sections.count], early = step % 12 < 6
             point(metric)
-            await wait(early ? 0.25 : 1.2)
-            await captureAlone(panel, to: folder.appending(path: String(format: "%02d-\(metric.rawValue).png", step)))
+            await wait(early ? 0.05 : 1.2)
+            await capture(panel, backdrop, to: folder.appending(path: String(format: "%02d-\(metric.rawValue).png", step)))
             if model.card != metric { print("FAIL", step, "shows", model.card?.rawValue ?? "nothing", "not", metric.rawValue) }
             if early { sizes[metric] = model.cardSize } else if sizes[metric] != model.cardSize { print("FAIL", metric.rawValue, "changed size from", sizes[metric]!, "to", model.cardSize) }
             print("frame", String(format: "%02d", step), metric.rawValue, Int(model.cardFrame.minX * 2), Int(model.cardFrame.minY * 2))
+        }
+    }
+
+    /// Prints the processor time used by statics, by the Apple tools it runs and by WindowServer, as shares of one core.
+    private static func sweep(_ app: AppDelegate, for seconds: Double) async {
+        setvbuf(stdout, nil, _IOLBF, 0)
+        if UserDefaults.standard.object(forKey: "lists") != nil, !UserDefaults.standard.bool(forKey: "lists") { app.dropdown.onCardChange = { _ in } }
+        func used(_ who: Int32) -> Double {
+            var usage = rusage()
+            getrusage(who, &usage)
+            return Double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) + Double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1e6
+        }
+        func windowServer() async -> (cpu: Double, gpu: Double) {
+            let pid = await Shell.run("/usr/bin/pgrep", ["-x", "WindowServer"]).flatMap { pid_t($0.trimmingCharacters(in: .whitespacesAndNewlines)) } ?? 0
+            let cpu = await Shell.run("/bin/ps", ["-o", "pid=,uid=,time=", "-p", "\(pid)"]).map { ToolOutput.cpuSeconds(ps: $0, notOwnedBy: getuid()) }?[pid] ?? 0
+            return (cpu, GPUClients.all().values.filter { $0.pid == pid }.reduce(0) { $0 + $1.seconds })
+        }
+        let model = app.dropdown!
+        await wait(2)
+        // One visit to each card first, so what is only read once doesn't count.
+        app.presenter.open()
+        await wait(0.5)
+        for metric in model.sections { model.clicked(metric); await wait(1.5) }
+        app.presenter.close()
+        await wait(8)
+        for (name, pause) in [("closed", 0), ("column only", 0), ("one card", 0), ("1 switch a second", 1), ("4 switches a second", 0.25), ("8 switches a second", 0.125)] {
+            if name == "column only" {
+                app.presenter.open()
+                NSApp.windows.first { $0 is DropdownPanel }!.ignoresMouseEvents = true // so the real pointer can't interfere
+            }
+            if name == "one card" { model.clicked(.gpu); model.clicked(.gpu) }
+            await wait(3)
+            let server = await windowServer(), own = used(RUSAGE_SELF), tools = used(RUSAGE_CHILDREN), start = ContinuousClock.now
+            var step = 0, filled = 0
+            while ContinuousClock.now - start < .seconds(seconds) {
+                guard name == "closed" || app.presenter.isOpen else { return print("FAIL closed by a click elsewhere") }
+                if pause > 0 {
+                    step += 1
+                    let frame = model.sectionFrames[model.sections[step % model.sections.count]]!
+                    model.pointerMoved(to: CGPoint(x: frame.midX, y: frame.midY))
+                }
+                await wait(pause > 0 ? pause : 0.5)
+                if pause > 0, let card = model.card, model.apps(for: card) != nil { filled += 1 }
+            }
+            let time = (ContinuousClock.now - start) / .seconds(1), ownAfter = used(RUSAGE_SELF), toolsAfter = used(RUSAGE_CHILDREN), serverAfter = await windowServer()
+            func share(_ value: Double) -> String { String(format: "%5.1f%%", 100 * value / time) }
+            print(name.padding(toLength: 20, withPad: " ", startingAt: 0), "statics", share(ownAfter - own), " tools", share(toolsAfter - tools), " WindowServer", share(serverAfter.cpu - server.cpu), " its GPU", share(serverAfter.gpu - server.gpu), step > 0 ? " lists shown before moving on: \(filled) of \(step)" : "")
         }
     }
 
@@ -340,6 +392,15 @@ enum DebugTools {
         NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                          windowNumber: window.windowNumber, context: nil, characters: characters,
                          charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)!
+    }
+
+    private static func gradientBackdrop(under panel: NSWindow) -> NSWindow {
+        let backdrop = NSPanel(contentRect: panel.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        backdrop.contentView = NSHostingView(rootView: LinearGradient(colors: [.indigo, .purple, .orange], startPoint: .top, endPoint: .bottom))
+        backdrop.level = .floating
+        backdrop.isReleasedWhenClosed = false
+        backdrop.orderFront(nil)
+        return backdrop
     }
 
     private static func movingBackdrop() -> NSWindow {

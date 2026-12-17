@@ -11,6 +11,7 @@ final class SamplingController {
     private let power = PowerTracker()
     private var pacing = Pacing()
     private var batteryWatcher: BatteryWatcher?
+    private var powerLookup: Task<Void, Never>?
     private var factsReadAt: Date?
     private var observers: [Any] = []
 
@@ -63,8 +64,11 @@ final class SamplingController {
 
     /// Reads the busiest apps for the card that is open.
     func watchApps(_ metric: Metric?) {
+        powerLookup?.cancel()
         if metric == .battery {
-            Task { [power, live, dropdown] in
+            powerLookup = Task { [power, live, dropdown] in
+                // Not for a card the pointer only passes.
+                do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
                 await power.lookUpIfNeeded()
                 if dropdown.isOpen { dropdown.show(live, power: power.change) }
             }
