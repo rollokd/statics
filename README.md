@@ -34,6 +34,7 @@ Debug builds take arguments that drive the app and then quit. Run `build/Build/P
 | `-cards <folder>` | Saves a picture of every card and settings tab. Add `-light YES`, `-solid YES` or `-strong YES` for other looks |
 | `-switching <folder>` | Moves quickly between cards, and saves what each shows |
 | `-sweep <seconds>` | Prints what moving between cards costs, at several speeds |
+| `-others <seconds>` | Compares processor time of other users' processes with a full `ps` |
 | `-styles <file>` | Draws every menu bar style |
 | `-dump <seconds>` | Prints readings to compare with Apple's tools |
 | `-hold column` | Opens the dropdown and leaves it open. Give a metric's name to open its card too |

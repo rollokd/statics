@@ -6,6 +6,8 @@ actor AppLists {
     private var loop: Task<Void, Never>?
     /// The last count for each metric, so going back to a card needs one new reading instead of two.
     private var counts: [Metric: Count] = [:]
+    private var coalitions: [pid_t: UInt64] = [:]
+    private var otherProcesses = OtherProcesses()
     private var othersMemory: (bytes: [pid_t: UInt64], at: ContinuousClock.Instant)?
     private let deliver: @MainActor (Metric, [AppUse]) -> Void
 
@@ -63,8 +65,7 @@ actor AppLists {
         let totals: [UInt64: (pid: pid_t, value: Double)]
         switch metric {
         case .cpu:
-            let others = await Shell.run("/bin/ps", ["-axo", "pid=,uid=,time="]).map { ToolOutput.cpuSeconds(ps: $0, notOwnedBy: getuid()) } ?? [:]
-            totals = Self.keyed(ProcessUsage.all().mapValues(\.cpu).merging(others) { own, _ in own })
+            totals = await processorTime()
         case .gpu:
             totals = GPUClients.all().mapValues { ($0.pid, $0.seconds) }
         case .memory:
@@ -80,6 +81,22 @@ actor AppLists {
             totals = Self.keyed(ProcessUsage.all().mapValues(\.joules))
         }
         return Count(time: Self.now, totals: totals)
+    }
+
+    func processorTime() async -> [UInt64: (pid: pid_t, value: Double)] {
+        let (own, others) = ProcessUsage.read()
+        // A process keeps its coalition for life, so each is looked up once.
+        var found: [pid_t: UInt64] = [:]
+        for pid in Array(own.keys) + others { found[pid] = coalitions[pid] ?? Coalition.of(pid) }
+        coalitions = found
+        let plan = otherProcesses.plan(
+            others.map { .init(pid: $0, coalition: found[$0]) }, own: Set(own.keys.compactMap { found[$0] }), seconds: Coalition.seconds)
+        var answers: [pid_t: Double] = [:]
+        if !plan.ask.isEmpty {
+            let pids = plan.ask.map { String($0.pid) }.joined(separator: ",")
+            answers = await Shell.run("/bin/ps", ["-o", "pid=,uid=,time=", "-p", pids]).map { ToolOutput.cpuSeconds(ps: $0, notOwnedBy: getuid()) } ?? [:]
+        }
+        return Self.keyed(own.mapValues(\.cpu)).merging(otherProcesses.finish(plan, ps: answers)) { own, _ in own }
     }
 
     private static func keyed(_ values: [pid_t: Double]) -> [UInt64: (pid: pid_t, value: Double)] {

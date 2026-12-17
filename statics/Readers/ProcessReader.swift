@@ -69,24 +69,29 @@ enum ProcessUsage {
         let joules: Double
     }
 
-    static func all() -> [pid_t: Usage] {
+    static func all() -> [pid_t: Usage] { read().own }
+
+    static func read() -> (own: [pid_t: Usage], others: [pid_t]) {
         var pids = [pid_t](repeating: 0, count: 8192)
         let count = Int(proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size)))
-        var result: [pid_t: Usage] = [:]
+        var result: [pid_t: Usage] = [:], others: [pid_t] = []
         for pid in pids.prefix(max(0, count)) where pid > 0 {
             var info = rusage_info_v6()
             let status = withUnsafeMutablePointer(to: &info) {
                 $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V6, $0) }
             }
-            guard status == 0 else { continue }
+            guard status == 0 else {
+                others.append(pid)
+                continue
+            }
             result[pid] = Usage(
                 cpu: Double(info.ri_user_time + info.ri_system_time) * secondsPerTick, memory: info.ri_phys_footprint,
                 diskBytes: info.ri_diskio_bytesread + info.ri_diskio_byteswritten, joules: Double(info.ri_energy_nj) / 1e9)
         }
-        return result
+        return (result, others)
     }
 
-    private static let secondsPerTick: Double = {
+    static let secondsPerTick: Double = {
         var base = mach_timebase_info_data_t()
         mach_timebase_info(&base)
         return Double(base.numer) / Double(base.denom) / 1e9
@@ -95,7 +100,7 @@ enum ProcessUsage {
 
 /// Reads the text printed by Apple's tools, for processes we can't see ourselves.
 enum ToolOutput {
-    /// `ps -axo pid=,uid=,time=`: seconds of processor time for processes of other users.
+    /// `ps -o pid=,uid=,time=`: seconds of processor time for processes of other users.
     static func cpuSeconds(ps text: String, notOwnedBy user: uid_t) -> [pid_t: Double] {
         var result: [pid_t: Double] = [:]
         for line in text.split(separator: "\n") {

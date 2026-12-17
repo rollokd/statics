@@ -26,7 +26,15 @@ Release build, updating every 2 seconds. CPU is a share of one core, and it shif
 | A card open | 4% | 2.3–3.4% |
 | Display asleep | 0.1% | 0.04% |
 
-Open figures leave out Apple's tools that the app lists run. `ps` adds about 1% on the CPU card. `nettop` adds about 10 ms per update on the network card, and `top` about half a second each minute on the memory card.
+Open figures leave out Apple's tools that the app lists run. `ps` adds about 0.4% on the CPU card. `nettop` adds about 10 ms per update on the network card, and `top` about half a second each minute on the memory card.
+
+### Processor time of other users' processes
+
+macOS counts processor time for each coalition, which is the group an app or background service runs in. Most services are alone in theirs, so `ps` is only asked about launchd and about shared groups that have done something, usually 15 to 30 processes out of about 340.
+
+From `-others 40`, run three times: 21 ms of processor time an update, against 31 ms with a full `ps`. Both include reading our own processes. The tool itself went from 1.6% of a core to 0.4% with the CPU card open. The 20 busiest processes agreed with `ps` every time. Times vary between cores, so only compare figures from the same run.
+
+The idea came from reading Mole's command-line tool, which reuses rows for idle coalitions. No code was copied, because Mole is GPL.
 
 ### Moving between cards
 

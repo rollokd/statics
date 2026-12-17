@@ -21,10 +21,21 @@ enum DebugTools {
             }
             return true
         }
-        // `-sweep <seconds>` measures each pace of moving between cards for that long. `-lists NO` leaves the app lists out.
+        // `-sweep <seconds>` measures each pace of moving between cards for that long.
+        // `-card <metric>` picks the card to hold still on, and `-lists NO` leaves the app lists out.
         if let seconds = UserDefaults.standard.string(forKey: "sweep").flatMap(Double.init) {
             Task {
                 await sweep(app, for: seconds)
+                NSApp.terminate(nil)
+            }
+            return true
+        }
+        // `-others <seconds>` compares our figures for other users' processes with a full `ps`.
+        if let seconds = UserDefaults.standard.string(forKey: "others").flatMap(Double.init) {
+            Task {
+                app.sampling.setInterval(600) // so the usual updates don't count
+                await wait(3)
+                await others(for: seconds)
                 NSApp.terminate(nil)
             }
             return true
@@ -190,7 +201,10 @@ enum DebugTools {
                 app.presenter.open()
                 NSApp.windows.first { $0 is DropdownPanel }!.ignoresMouseEvents = true // so the real pointer can't interfere
             }
-            if name == "one card" { model.clicked(.gpu); model.clicked(.gpu) }
+            if name == "one card" { 
+                let metric = UserDefaults.standard.string(forKey: "card").flatMap(Metric.init) ?? .gpu
+                model.clicked(metric); model.clicked(metric)
+            }
             await wait(3)
             let server = await windowServer(), own = used(RUSAGE_SELF), tools = used(RUSAGE_CHILDREN), start = ContinuousClock.now
             var step = 0, filled = 0
@@ -207,6 +221,42 @@ enum DebugTools {
             let time = (ContinuousClock.now - start) / .seconds(1), ownAfter = used(RUSAGE_SELF), toolsAfter = used(RUSAGE_CHILDREN), serverAfter = await windowServer()
             func share(_ value: Double) -> String { String(format: "%5.1f%%", 100 * value / time) }
             print(name.padding(toLength: 20, withPad: " ", startingAt: 0), "statics", share(ownAfter - own), " tools", share(toolsAfter - tools), " WindowServer", share(serverAfter.cpu - server.cpu), " its GPU", share(serverAfter.gpu - server.gpu), step > 0 ? " lists shown before moving on: \(filled) of \(step)" : "")
+        }
+    }
+
+    private static func others(for seconds: Double) async {
+        let lists = AppLists { _, _ in }
+        /// Both statics and the tools it runs.
+        func spent() -> Double {
+            [RUSAGE_SELF, RUSAGE_CHILDREN].reduce(0) { total, who in
+                var usage = rusage()
+                getrusage(who, &usage)
+                return total + Double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) + Double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1e6
+            }
+        }
+        func ps() async -> [pid_t: Double] {
+            await Shell.run("/bin/ps", ["-axo", "pid=,uid=,time="]).map { ToolOutput.cpuSeconds(ps: $0, notOwnedBy: getuid()) } ?? [:]
+        }
+        _ = await lists.processorTime()
+        var (old, oldPS) = (AppLists.Count(time: 0, totals: await lists.processorTime()), await ps()), used = 0.0, asked = 0.0
+        var ours: [pid_t: Double] = [:], theirs: [pid_t: Double] = [:]
+        for _ in 0..<max(1, Int(seconds / 2)) {
+            await wait(2)
+            var start = spent()
+            let new = AppLists.Count(time: 1, totals: await lists.processorTime())
+            used += spent() - start
+            start = spent()
+            let newPS = await ps()
+            _ = ProcessUsage.all()
+            asked += spent() - start
+            for (pid, value) in AppLists.rates(from: old, to: new) { ours[pid, default: 0] += value }
+            for (pid, value) in newPS { theirs[pid, default: 0] += value - (oldPS[pid] ?? value) }
+            (old, oldPS) = (AppLists.Count(time: 0, totals: new.totals), newPS)
+        }
+        let updates = Double(max(1, Int(seconds / 2)))
+        print(String(format: "%.1f ms an update, against %.1f ms with a full ps", 1000 * used / updates, 1000 * asked / updates))
+        for (pid, value) in theirs.sorted(by: { max($0.value, ours[$0.key] ?? 0) > max($1.value, ours[$1.key] ?? 0) }).prefix(20) {
+            print(abs(value - (ours[pid] ?? 0)) <= max(0.1, value * 0.1) ? "PASS" : "FAIL", pid, String(format: "ours %.2f s, ps %.2f s", ours[pid] ?? 0, value))
         }
     }
 
