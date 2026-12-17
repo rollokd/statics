@@ -21,12 +21,14 @@ Release build, updating every 2 seconds. CPU is a share of one core, and it shif
 
 | State | Limit | Measured |
 |---|---|---|
-| Closed | 2.5%, 20 mW | 0.6–0.9%, 3.5–6 mW |
+| Closed | 2.5%, 20 mW | 0.6–1.1%, 2–6 mW |
 | Column open | 4% | 1.5–2.7% |
 | A card open | 4% | 2.3–3.4% |
 | Display asleep | 0.1% | 0.04% |
 
 Open figures leave out Apple's tools that the app lists run. `ps` adds about 1% on the CPU card. `nettop` adds about 10 ms per update on the network card, and `top` about half a second each minute on the memory card.
+
+A two-hour run with the dropdown closed stayed at 1.1% and 1.9 mW, and memory stayed at 18 MB. History was saved every five minutes and read back without gaps.
 
 The extra wakeups seen once in the prototype never came back.
 
