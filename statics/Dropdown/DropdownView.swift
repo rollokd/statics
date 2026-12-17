@@ -4,7 +4,14 @@ import SwiftUI
 struct DropdownView: View {
     let model: DropdownModel
     let menu: AppMenu
-    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View { Surfaces(model: model, menu: menu).followsDisplaySettings() }
+}
+
+private struct Surfaces: View {
+    let model: DropdownModel
+    let menu: AppMenu
+    @Environment(\.isStrong) private var isStrong
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -20,6 +27,6 @@ struct DropdownView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: left ? .topTrailing : .topLeading)
         .padding(Layout.shadowMargin)
-        .environment(\.palette, Palette(set: model.preferences.colours, strong: contrast == .increased))
+        .environment(\.palette, Palette(set: model.preferences.colours, strong: isStrong))
     }
 }

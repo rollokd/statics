@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The palette in use, with Increase Contrast taken into account.
 extension EnvironmentValues {
+    /// The palette in use, with Increase Contrast taken into account.
     @Entry var palette = Palette(set: .spectrum)
 }
 
@@ -37,6 +37,8 @@ struct KeyRow: View {
         }
         .font(.system(size: 11))
         .lineLimit(1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(value.map { "\(name), \($0)" } ?? name)
     }
 }
 
@@ -55,8 +57,8 @@ struct FactRow: View {
         .font(.system(size: 11))
         .lineLimit(1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(name)
-        .accessibilityValue(value ?? "no reading")
+        .accessibilityLabel("\(name), \(value ?? "no reading")")
+        .accessibilityAddTraits(.isStaticText)
         .help(help)
     }
 }

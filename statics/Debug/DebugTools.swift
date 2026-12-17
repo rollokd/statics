@@ -83,8 +83,7 @@ enum DebugTools {
     private static func cards(_ app: AppDelegate, folder: URL) async {
         setvbuf(stdout, nil, _IOLBF, 0)
         await wait(UserDefaults.standard.double(forKey: "warmup") + 1)
-        let light = UserDefaults.standard.bool(forKey: "light")
-        NSApp.appearance = NSAppearance(named: UserDefaults.standard.bool(forKey: "contrast") ? (light ? .accessibilityHighContrastAqua : .accessibilityHighContrastDarkAqua) : (light ? .aqua : .darkAqua))
+        NSApp.appearance = NSAppearance(named: UserDefaults.standard.bool(forKey: "light") ? .aqua : .darkAqua)
         app.presenter.open()
         let panel = NSApp.windows.first { $0 is DropdownPanel }!
         let backdrop = NSPanel(contentRect: panel.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -176,12 +175,36 @@ enum DebugTools {
         model.pointerMoved(to: CGPoint(x: 5, y: model.columnFrame.maxY + 60)); await wait(0.4)
         expect("leaving closes the card", model.card == nil)
 
+        if UserDefaults.standard.bool(forKey: "pointer") { await checkRealPointer(app, panel) }
+
         print("VoiceOver would read:")
         await describeDropdown()
         model.clicked(.network); await wait(1)
         print("and with the network card open:")
         await describeDropdown()
         await press(27, 53)
+    }
+
+    /// With `-pointer YES`, puts the Mac's real pointer on the dropdown and then back. Only for when nobody is using the Mac.
+    /// A pointer moved by code sends "entered" and "exited" but never "moved", so this jumps in from outside each time.
+    private static func checkRealPointer(_ app: AppDelegate, _ panel: NSWindow) async {
+        let model = app.dropdown!, before = CGEvent(source: nil)?.location ?? .zero
+        func jump(to point: CGPoint) async {
+            CGWarpMouseCursorPosition(CGPoint(x: 5, y: 600))
+            await wait(0.1)
+            CGWarpMouseCursorPosition(CGPoint(x: panel.frame.minX + point.x, y: NSScreen.screens[0].frame.maxY - panel.frame.maxY + point.y))
+            await wait(0.4)
+        }
+        for metric in model.sections {
+            let frame = model.sectionFrames[metric]!
+            await jump(to: CGPoint(x: frame.midX, y: frame.midY)); expect("real pointer opens the \(metric.name) card", model.card == metric)
+        }
+        await jump(to: CGPoint(x: model.cardFrame.midX, y: model.cardFrame.minY + 130))
+        expect("real pointer works the card's graph", model.card == model.sections.last && model.bar != nil, "bar \(model.bar ?? -1)")
+        CGWarpMouseCursorPosition(CGPoint(x: 5, y: 600)); await wait(0.5)
+        expect("real pointer leaving closes the card", model.card == nil)
+        CGWarpMouseCursorPosition(before)
+        await wait(0.2)
     }
 
     /// Reads the dropdown the way VoiceOver does. Asked from another thread, because the main one has to answer.
@@ -195,7 +218,7 @@ enum DebugTools {
                 return value
             }
             func walk(_ element: AXUIElement, _ depth: Int) {
-                let words = [kAXRoleAttribute, kAXDescriptionAttribute, kAXValueAttribute, kAXHelpAttribute].compactMap { get(element, $0).map { "\($0)" } }.filter { !$0.isEmpty }
+                let words = [kAXRoleAttribute, kAXDescriptionAttribute, kAXValueAttribute, kAXValueDescriptionAttribute, kAXHelpAttribute].compactMap { get(element, $0).map { "\($0)" } }.filter { !$0.isEmpty }
                 if words.count > 1 { lines.append(String(repeating: "  ", count: depth) + words.joined(separator: " | ")) }
                 if depth < 12 { (get(element, kAXChildrenAttribute) as? [AXUIElement])?.forEach { walk($0, depth + 1) } }
             }

@@ -19,10 +19,13 @@ struct CardGraph: View {
                 .overlay(outline(model.focus.zone == .graph, radius: 6).padding(-4))
                 .contentShape(Rectangle())
                 .modifier(BarHover(model: model, count: graph.bars.count))
-                .accessibilityElement()
-                .accessibilityLabel("\(metric.name) history, last \(range.spokenName)")
-                .accessibilityValue(spoken(graph, bar))
-                .accessibilityAdjustableAction { direction in step(direction, graph.bars.count) }
+                .accessibilityRepresentation {
+                    // VoiceOver steps through the bars as it would a slider.
+                    Slider(value: Binding { Double(bar ?? graph.bars.count - 1) } set: { model.bar = Int($0.rounded()) }, in: 0...Double(graph.bars.count - 1), step: 1) {
+                        Text("\(metric.name) history, last \(range.spokenName)")
+                    }
+                    .accessibilityValue(spoken(graph, bar))
+                }
             HStack {
                 Text(time(graph.start))
                 Spacer()
@@ -96,11 +99,6 @@ struct CardGraph: View {
         return figures(GraphBar(
             first: seen.map(\.first).reduce(0, +) / count, second: seen.map(\.second).reduce(0, +) / count,
             firstPeak: seen.map(\.firstPeak).max()!, secondPeak: seen.map(\.secondPeak).max()!)).joined(separator: ", ")
-    }
-
-    private func step(_ direction: AccessibilityAdjustmentDirection, _ count: Int) {
-        let next = (model.bar ?? count) + (direction == .increment ? 1 : -1)
-        model.bar = min(max(next, 0), count - 1)
     }
 
     private func time(_ minute: Int) -> String { Format.clock(History.date(of: minute)) }

@@ -9,6 +9,9 @@ struct Card: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
                 Headline(model: model, metric: metric)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Spoken.summary(metric, model))
+                    .accessibilityAddTraits(.isStaticText)
                 Spacer()
                 Text(metric.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
             }
@@ -168,8 +171,8 @@ private struct AppRows: View {
                 .font(.system(size: 12))
                 .lineLimit(1)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(label.name)
-                .accessibilityValue(Format.appUse(app.value, metric))
+                .accessibilityLabel("\(label.name), \(Format.appUse(app.value, metric))")
+                .accessibilityAddTraits(.isStaticText)
             }
             if model.apps?.isEmpty == true { Text("Nothing right now").font(.system(size: 12)).foregroundStyle(.secondary) }
             Spacer(minLength: 0)

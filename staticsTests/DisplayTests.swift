@@ -99,7 +99,7 @@ final class PreferencesTests {
 
     init() { store = UserDefaults(suiteName: name)! }
 
-    deinit {
+    isolated deinit {
         store.removePersistentDomain(forName: name)
         try? FileManager.default.removeItem(at: URL.libraryDirectory.appending(path: "Preferences/\(name).plist"))
     }

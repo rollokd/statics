@@ -39,7 +39,7 @@ struct Column: View {
 private struct Section: View {
     let model: DropdownModel
     let metric: Metric
-    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.isStrong) private var isStrong
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Layout.sectionRadius, style: .continuous)
@@ -59,7 +59,7 @@ private struct Section: View {
         .overlay(shape.fill(Color.primary.opacity(model.card == metric ? 0.07 : 0)).allowsHitTesting(false))
         .overlay {
             if model.focus.selected == metric, model.focus.zone == .column {
-                shape.strokeBorder(Color.accentColor, lineWidth: contrast == .increased ? 3.5 : 2.5).allowsHitTesting(false)
+                shape.strokeBorder(Color.accentColor, lineWidth: isStrong ? 3.5 : 2.5).allowsHitTesting(false)
             }
         }
         .contentShape(shape)
