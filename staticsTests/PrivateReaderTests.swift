@@ -72,6 +72,7 @@ struct AppListTests {
         let path = "/Applications/Browser.app/Contents/Frameworks/Helper.app/Contents/MacOS/Helper"
         #expect(ProcessNames.app(path: path) == .init(id: "/Applications/Browser.app", name: "Browser", path: "/Applications/Browser.app"))
         #expect(ProcessNames.app(path: "/usr/sbin/bluetoothd") == .init(id: "bluetoothd", name: "bluetoothd", path: nil))
+        #expect(ProcessNames.app(path: "/Users/me/.local/share/tool/versions/2.1.0")?.name == "tool")
     }
 
     @Test func addsUpAppsAndKeepsFive() {

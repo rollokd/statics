@@ -33,7 +33,9 @@ struct ProcessNames {
             let bundle = String(path[..<end.lowerBound]) + ".app"
             return App(id: bundle, name: String(bundle.split(separator: "/").last!.dropLast(4)), path: bundle)
         }
-        let name = String(path.split(separator: "/").last ?? "")
+        // Some tools name their file after its version, as in "tool/versions/2.1.0". Then the folder has the real name.
+        let parts = path.split(separator: "/").map(String.init)
+        let name = parts.last { $0.contains(/[^\d.]/) && !["versions", "bin"].contains($0.lowercased()) } ?? parts.last ?? ""
         return App(id: name, name: name, path: nil)
     }
 
