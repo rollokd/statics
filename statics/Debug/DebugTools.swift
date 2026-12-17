@@ -13,6 +13,25 @@ enum DebugTools {
             Task { NSApp.terminate(nil) }
             return true
         }
+        // `-asleep <seconds>` tells the app that the display is asleep for that long, without locking the Mac.
+        if let seconds = UserDefaults.standard.string(forKey: "asleep").flatMap(Double.init) {
+            Task {
+                let center = NSWorkspace.shared.notificationCenter, started = app.menuBarItem.drawCount
+                setvbuf(stdout, nil, _IOLBF, 0)
+                await wait(5)
+                center.post(name: NSWorkspace.screensDidSleepNotification, object: NSWorkspace.shared)
+                await wait(1)
+                let asleep = app.menuBarItem.drawCount
+                await wait(seconds)
+                print("redraws in 5 s awake:", asleep - started, "while asleep:", app.menuBarItem.drawCount - asleep)
+                let before = app.menuBarItem.drawCount
+                center.post(name: NSWorkspace.screensDidWakeNotification, object: NSWorkspace.shared)
+                await wait(6)
+                print("after waking:", app.menuBarItem.drawCount - before)
+                NSApp.terminate(nil)
+            }
+            return true
+        }
         // `-hold column`, or a metric's name, opens the dropdown and leaves it open, to measure what it costs.
         if let hold = UserDefaults.standard.string(forKey: "hold") {
             Task {
