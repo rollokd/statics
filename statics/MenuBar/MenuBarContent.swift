@@ -21,7 +21,7 @@ struct MenuBarContent: Equatable {
         /// In half points.
         case level(Int)
         case speeds(up: String, down: String)
-        case battery(percent: Int, charging: Bool, number: Bool)
+        case battery(percent: Int, pluggedIn: Bool, number: Bool)
     }
 
     struct Pair: Equatable { let up: Int; let down: Int }
@@ -44,7 +44,7 @@ struct MenuBarContent: Equatable {
 
     /// Low batteries are red, so the image can't take the menu bar's colour then.
     var hasLowBattery: Bool {
-        parts.contains { if case .battery(let percent, let charging, _) = $0.drawing { percent <= 20 && !charging } else { false } }
+        parts.contains { if case .battery(let percent, let pluggedIn, _) = $0.drawing { percent <= 20 && !pluggedIn } else { false } }
     }
 
     init(sample: Sample, recent: [Metric: [GraphBar?]], watts: Double? = nil, choices: [MenuBarChoice], labels: MenuBarLabels, colours: ColourSet, isOneColour: Bool) {
@@ -84,7 +84,7 @@ struct MenuBarContent: Equatable {
         case (.storage, .bar): return sample.volumes.first.map { .level(height($0.usedShare, atLeast: 2)) } ?? dash
         case (.storage, _): return percentage(sample.volumes.first?.usedShare)
         case (.battery, let style):
-            return sample.battery.map { .battery(percent: Int(($0.charge * 100).rounded()), charging: $0.state == .charging, number: style != .batteryOnly) }
+            return sample.battery.map { .battery(percent: Int(($0.charge * 100).rounded()), pluggedIn: $0.state != .onBattery, number: style != .batteryOnly) }
         }
     }
 

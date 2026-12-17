@@ -49,7 +49,7 @@ One item holds several live readings. Clicking anywhere on it opens the dropdown
 - **Core bars:** one bar per core, coloured by core type.
 - **Network speeds:** upload above download, at a fixed width so the item doesn't jump.
 - **Colour:** on by default. In one-colour mode, efficiency cores are fainter.
-- **Battery:** drawn to match macOS 27. The number sits inside without a % sign, and a bolt appears beside it when charging. Draw it ourselves and include no Apple artwork.
+- **Battery:** drawn to match macOS 27. The number sits inside without a % sign, and a bolt appears beside it while plugged in, even when full. Draw it ourselves and include no Apple artwork.
 - **Notch:** the default item is about 235 points wide. When part of it is hidden, the Menu Bar settings tab says how much and suggests what to do.
 - **Nothing selected:** if every metric is off, show the statics icon so the app can still be opened. †
 

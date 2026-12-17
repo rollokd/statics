@@ -64,7 +64,7 @@ struct MenuBarImage {
         case .level(let height): labelled(part.metric, level(part.metric, height))
         // The arrows already say what this is, so it needs no icon.
         case .speeds(let up, let down): content.labels == .text ? labelled(part.metric, speeds(up: up, down: down)) : speeds(up: up, down: down)
-        case .battery(let percent, let charging, let number): battery(percent: percent, charging: charging, number: number)
+        case .battery(let percent, let pluggedIn, let number): battery(percent: percent, pluggedIn: pluggedIn, number: number)
         }
     }
 
@@ -183,9 +183,10 @@ struct MenuBarImage {
     }
 
     /// Follows the macOS 27 battery, drawn by eye with no Apple artwork.
+    /// Like Apple's, the bolt stays while plugged in, even once the battery is full.
     /// The low look is a guess, with the number in plain ink because a cut-out was hard to read.
-    private func battery(percent: Int, charging: Bool, number showsNumber: Bool) -> Piece {
-        let isLow = percent <= 20 && !charging
+    private func battery(percent: Int, pluggedIn: Bool, number showsNumber: Bool) -> Piece {
+        let isLow = percent <= 20 && !pluggedIn
         let bodyWidth: CGFloat = 23, bodyHeight: CGFloat = 12
         return Piece(width: bodyWidth + 2.8) { x in
             guard let context = NSGraphicsContext.current?.cgContext else { return }
@@ -204,13 +205,17 @@ struct MenuBarImage {
 
             // The number and bolt are cut out of the body.
             if !isLow { context.setBlendMode(.destinationOut) }
-            let font = NSFont.systemFont(ofSize: percent < 100 ? 10.4 : charging ? 8 : 9, weight: .semibold)
-            let number = showsNumber ? "\(percent)" : "", numberWidth = (number as NSString).size(withAttributes: [.font: font]).width
-            let left = x + (bodyWidth - numberWidth - (charging ? 4.3 : 0)) / 2
+            // "100" and the bolt only fit with the digits close together, as Apple draws them.
+            let isTight = showsNumber && percent == 100 && pluggedIn
+            let font = NSFont.systemFont(ofSize: isTight ? 9.4 : percent < 100 ? 10.4 : 9, weight: isTight ? .medium : .semibold)
+            let style: [NSAttributedString.Key: Any] = [.font: font, .kern: isTight ? -0.7 : 0, .foregroundColor: isLow ? ink : .black]
+            let number = showsNumber ? "\(percent)" : "", numberWidth = (number as NSString).size(withAttributes: style).width
+            let boltScale: CGFloat = isTight ? 0.82 : 1
+            let left = x + (bodyWidth - numberWidth - (pluggedIn ? 4.3 * boltScale : 0)) / 2 - (isTight ? 0.5 : 0)
             (number as NSString).draw(
-                at: NSPoint(x: left, y: 10.6 - font.capHeight / 2 + font.descender),
-                withAttributes: [.font: font, .foregroundColor: isLow ? ink : .black])
-            if charging { bolt(x: left + numberWidth + 0.1) }
+                at: NSPoint(x: left, y: (isTight ? 10.2 : 10.6) - font.capHeight / 2 + font.descender),
+                withAttributes: style)
+            if pluggedIn { bolt(x: left + numberWidth + (isTight ? 0.8 : 0.1), scale: boltScale) }
             context.endTransparencyLayer()
 
             let cap = NSBezierPath()
@@ -221,11 +226,11 @@ struct MenuBarImage {
         }
     }
 
-    private func bolt(x: CGFloat) {
+    private func bolt(x: CGFloat, scale: CGFloat) {
         let points: [(CGFloat, CGFloat)] = [(3.55, 7.7), (0, 3.4), (2.1, 3.4), (1.2, 0), (4.5, 4.6), (2.5, 4.6)]
         let path = NSBezierPath()
         for (index, point) in points.enumerated() {
-            let place = NSPoint(x: x + point.0, y: Self.height / 2 - 3.85 + point.1)
+            let place = NSPoint(x: x + point.0 * scale, y: Self.height / 2 + (point.1 - 3.85) * scale)
             if index == 0 { path.move(to: place) } else { path.line(to: place) }
         }
         path.close()

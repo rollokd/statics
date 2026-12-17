@@ -71,6 +71,12 @@ struct MenuBarContentTests {
     @Test func onlyWarnsAboutLowBatteriesThatAreNotCharging() {
         #expect(content(battery: .init(charge: 0.2, state: .onBattery, minutesLeft: 30)).hasLowBattery)
         #expect(!content(battery: .init(charge: 0.2, state: .charging, minutesLeft: 30)).hasLowBattery)
+        // The bolt stays once the battery is full, as Apple's does.
+        for (state, expected) in [(.onBattery, false), (.charging, true), (.full, true), (.pluggedInNotCharging, true)] as [(BatteryReading.State, Bool)] {
+            let drawing = content(battery: .init(charge: 1, state: state, minutesLeft: nil)).parts.last?.drawing
+            guard case .battery(_, let pluggedIn, _) = drawing else { Issue.record("no battery"); continue }
+            #expect(pluggedIn == expected)
+        }
     }
 
     /// Every style can be drawn with and without readings.
