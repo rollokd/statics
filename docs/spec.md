@@ -163,7 +163,7 @@ The menu bar uses the same colours as the dropdown. On chips with a third core t
 - **Kept:** CPU, GPU and memory usage, network and storage speeds, and battery charge. Everything else is live only. App names are never saved.
 - **Detail:** one average and one peak per minute, for 24 hours.
 - **Saved:** on the Mac every 5 minutes and on quit. A crash loses 5 minutes at most.
-- **Ranges:** 1, 6, 12 or 24 hours, chosen on each card and remembered. Battery starts at 24 hours and the rest at 1 hour.
+- **Ranges:** 1, 6, 12 or 24 hours, chosen on any card, used by all of them and remembered. Starts at 1 hour.
 
 | Range | Each bar covers | Bars |
 |---|---|---|

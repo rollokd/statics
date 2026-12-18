@@ -1,4 +1,4 @@
-/// How much time a card's graph covers.
+/// How much time the graphs on the cards cover.
 enum HistoryRange: Int, CaseIterable, Sendable, Codable {
     case hour = 1, sixHours = 6, twelveHours = 12, day = 24
 

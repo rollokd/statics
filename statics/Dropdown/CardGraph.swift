@@ -7,7 +7,7 @@ struct CardGraph: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let range = model.preferences.range(metric)
+        let range = model.preferences.range
         let graph = HistoryGraph(model.history, metric: metric, minutes: range.minutes, minutesPerBar: range.minutesPerBar, now: model.historyMinute)
         let bar = model.bar.flatMap { graph.bars.indices.contains($0) ? $0 : nil }
         VStack(spacing: 6) {
@@ -39,7 +39,7 @@ struct CardGraph: View {
             .foregroundStyle(.secondary)
             .accessibilityHidden(true)
             legend(graph, bar).frame(height: 15).accessibilityHidden(true)
-            RangePicker(model: model, metric: metric)
+            RangePicker(model: model)
                 .overlay(outline(model.focus.zone == .ranges, radius: 13).padding(-2))
         }
     }
@@ -134,10 +134,9 @@ private struct BarHover: ViewModifier {
 
 private struct RangePicker: View {
     let model: DropdownModel
-    let metric: Metric
 
     var body: some View {
-        let chosen = model.preferences.range(metric)
+        let chosen = model.preferences.range
         HStack(spacing: 2) {
             ForEach(HistoryRange.allCases, id: \.self) { range in
                 Text(range.name)
@@ -147,10 +146,10 @@ private struct RangePicker: View {
                     .foregroundStyle(range == chosen ? .primary : .secondary)
                     .background(Color.primary.opacity(range == chosen ? 0.13 : 0), in: Capsule())
                     .contentShape(Capsule())
-                    .onTapGesture { model.preferences.setRange(range, for: metric) }
+                    .onTapGesture { model.preferences.range = range }
                     .accessibilityLabel(range.spokenName)
                     .accessibilityAddTraits(range == chosen ? [.isButton, .isSelected] : .isButton)
-                    .accessibilityAction { model.preferences.setRange(range, for: metric) }
+                    .accessibilityAction { model.preferences.range = range }
             }
         }
         .padding(2)

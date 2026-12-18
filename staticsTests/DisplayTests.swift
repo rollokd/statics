@@ -131,8 +131,7 @@ final class PreferencesTests {
         let preferences = Preferences(store: store)
         #expect(preferences.interval == 2)
         #expect(preferences.menuBar == MenuBarChoice.standard)
-        #expect(preferences.range(.cpu) == .hour)
-        #expect(preferences.range(.battery) == .day)
+        #expect(preferences.range == .hour)
         #expect(!preferences.hasSeenWelcome)
     }
 
@@ -141,11 +140,11 @@ final class PreferencesTests {
         preferences.interval = 5
         preferences.menuBar.swapAt(0, 1)
         preferences.menuBar[0].style = .ring
-        preferences.setRange(.sixHours, for: .gpu)
+        preferences.range = .sixHours
         let reopened = Preferences(store: store)
         #expect(reopened.interval == 5)
         #expect(reopened.menuBar.first == .init(metric: .memory, isOn: true, style: .ring))
-        #expect(reopened.range(.gpu) == .sixHours)
+        #expect(reopened.range == .sixHours)
     }
 
     @Test func repairsADamagedList() {

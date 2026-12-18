@@ -315,9 +315,9 @@ enum DebugTools {
         let bar = model.bar!
         await press(NSLeftArrowFunctionKey, 123); expect("left steps back a bar", model.bar == bar - 1)
         await press(9, 48); expect("tab goes to the ranges", model.focus.zone == .ranges && model.bar == nil)
-        let range = model.preferences.range(model.card!)
-        await press(NSRightArrowFunctionKey, 124); expect("right picks a longer range", model.preferences.range(model.card!) != range)
-        model.preferences.setRange(range, for: model.card!)
+        let range = model.preferences.range
+        await press(NSRightArrowFunctionKey, 124); expect("right picks a longer range", model.preferences.range != range)
+        model.preferences.range = range
         await press(27, 53); expect("Escape closes the card first", model.card == nil && app.presenter.isOpen)
 
         // The same points a mouse would pass through, with y going down.

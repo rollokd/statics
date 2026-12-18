@@ -110,17 +110,16 @@ final class DropdownModel {
         var response = CardFocus.Response.ignored
         let zone = focus.zone
         change { response = $0.keyPressed(key, sections: sections) }
-        if focus.zone == .graph, zone != .graph { bar = card.map { preferences.range($0).barCount - 1 } }
+        if focus.zone == .graph, zone != .graph { bar = preferences.range.barCount - 1 }
         if focus.zone != .graph, zone == .graph { bar = nil }
         switch response {
         case .done: break
         case .ignored: return false
         case .closeDropdown: onClose()
-        case .moveBar(let step): move(step, from: bar, count: card.map { preferences.range($0).barCount } ?? 0) { bar = $0 }
+        case .moveBar(let step): move(step, from: bar, count: preferences.range.barCount) { bar = $0 }
         case .moveRange(let step):
-            guard let card else { break }
-            move(step, from: HistoryRange.allCases.firstIndex(of: preferences.range(card)), count: HistoryRange.allCases.count) {
-                preferences.setRange(HistoryRange.allCases[$0], for: card)
+            move(step, from: HistoryRange.allCases.firstIndex(of: preferences.range), count: HistoryRange.allCases.count) {
+                preferences.range = HistoryRange.allCases[$0]
             }
         }
         return true

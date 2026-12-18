@@ -91,7 +91,8 @@ final class Preferences {
     var menuBarLabels: MenuBarLabels { didSet { store.set(menuBarLabels.rawValue, forKey: "menuBarLabels") } }
     var menuBarOneColour: Bool { didSet { store.set(menuBarOneColour, forKey: "menuBarOneColour") } }
     var dropdown: [DropdownChoice] { didSet { save(dropdown, "dropdown") } }
-    private var ranges: [String: Int] { didSet { store.set(ranges, forKey: "ranges") } }
+    /// How much time the graphs on the cards cover. One choice for all of them.
+    var range: HistoryRange { didSet { store.set(range.rawValue, forKey: "range") } }
     var hasSeenWelcome: Bool { didSet { store.set(hasSeenWelcome, forKey: "hasSeenWelcome") } }
 
     private let store: UserDefaults
@@ -107,16 +108,9 @@ final class Preferences {
         menuBarLabels = store.string(forKey: "menuBarLabels").flatMap(MenuBarLabels.init) ?? .text
         menuBarOneColour = store.bool(forKey: "menuBarOneColour")
         dropdown = Self.load(store, "dropdown", DropdownChoice.standard)
-        ranges = store.dictionary(forKey: "ranges") as? [String: Int] ?? [:]
+        range = HistoryRange(rawValue: store.integer(forKey: "range")) ?? .hour
         hasSeenWelcome = store.bool(forKey: "hasSeenWelcome")
     }
-
-    /// How much time a card's graph covers. Each card remembers its own.
-    func range(_ metric: Metric) -> HistoryRange {
-        ranges[metric.rawValue].flatMap(HistoryRange.init) ?? (metric == .battery ? .day : .hour)
-    }
-
-    func setRange(_ range: HistoryRange, for metric: Metric) { ranges[metric.rawValue] = range.rawValue }
 
     private func save(_ value: some Encodable, _ key: String) { store.set(try? JSONEncoder().encode(value), forKey: key) }
 
