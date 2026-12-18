@@ -34,7 +34,7 @@ enum Spoken {
             case .battery: sample.battery.map { "battery " + percent($0.charge) + ($0.state == .charging ? ", charging" : "") }
             }
         }
-        return parts.isEmpty ? "statics" : "statics: " + parts.joined(separator: ", ")
+        return parts.isEmpty ? "Statics" : "Statics: " + parts.joined(separator: ", ")
     }
 
     private static func percent(_ share: Double) -> String { Format.number(share) + " percent" }

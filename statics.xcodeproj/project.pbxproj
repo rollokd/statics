@@ -5,7 +5,7 @@
 	};
 	objectVersion = 77;
 	objects = {
-		A10000000000000000000008 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = statics.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000008 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Statics.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000009 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = staticsTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1000000000000000000001D = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		A1000000000000000000001E = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -158,7 +158,8 @@
 				INFOPLIST_FILE = Config/Info.plist;
 				UPDATE_FEED = "https://github.com/rollokd/statics-releases/releases/latest/download/appcast.xml";
 				UPDATE_KEY = "/h32CGvJmM2cuZCjOgYLMgPCVgwVZckpALogl3eBxHg=";
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = Statics;
+				PRODUCT_MODULE_NAME = statics;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
 			};
 			name = Debug;
@@ -180,7 +181,8 @@
 				INFOPLIST_FILE = Config/Info.plist;
 				UPDATE_FEED = "https://github.com/rollokd/statics-releases/releases/latest/download/appcast.xml";
 				UPDATE_KEY = "/h32CGvJmM2cuZCjOgYLMgPCVgwVZckpALogl3eBxHg=";
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = Statics;
+				PRODUCT_MODULE_NAME = statics;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
 			};
 			name = Release;
@@ -189,7 +191,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/statics.app/Contents/MacOS/statics";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Statics.app/Contents/MacOS/Statics";
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -202,7 +204,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/statics.app/Contents/MacOS/statics";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Statics.app/Contents/MacOS/Statics";
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				GENERATE_INFOPLIST_FILE = YES;

@@ -47,7 +47,7 @@ struct ProcessNames {
         return length > 0 ? String(decoding: buffer.prefix(Int(length)), as: UTF8.self) : ""
     }
 
-    /// Tools that statics runs count as statics.
+    /// Tools that Statics runs count as Statics.
     private static func parent(of pid: pid_t) -> pid_t? {
         var info = proc_bsdshortinfo()
         let size = Int32(MemoryLayout<proc_bsdshortinfo>.size)

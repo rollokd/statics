@@ -113,8 +113,8 @@ private struct CardDetails: View {
             FactRow(name: "Link speed", value: details.link?.speed.map(Format.linkSpeed))
             FactRow(name: "Local IP", value: details.link?.address)
             let today = model.totals.flatMap { Calendar.current.isDateInToday($0.day) ? $0 : nil }
-            FactRow(name: "Received today", value: today.map { Format.space(Int64($0.received)).text }, help: "Counted while statics is running.")
-            FactRow(name: "Sent today", value: today.map { Format.space(Int64($0.sent)).text }, help: "Counted while statics is running.")
+            FactRow(name: "Received today", value: today.map { Format.space(Int64($0.received)).text }, help: "Counted while Statics is running.")
+            FactRow(name: "Sent today", value: today.map { Format.space(Int64($0.sent)).text }, help: "Counted while Statics is running.")
         case .storage:
             if let drive = sample.volumes.first {
                 Meter(parts: [(drive.usedShare, palette.color(.storage))], height: 10)
@@ -156,7 +156,7 @@ private struct AppRows: View {
     let metric: Metric
 
     var body: some View {
-        // macOS only lets statics see the user's own apps for these two.
+        // macOS only lets Statics see the user's own apps for these two.
         let title = metric == .storage || metric == .battery ? "Your apps" : "Top apps"
         let apps = model.apps(for: metric)
         VStack(alignment: .leading, spacing: 5) {

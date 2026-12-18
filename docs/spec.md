@@ -1,6 +1,6 @@
-# statics v1 spec
+# Statics v1 spec
 
-statics is a macOS menu bar app that shows CPU, GPU, memory, network, storage and battery. It has the information design of iStat Menus on real Liquid Glass. It is built for its owner first, then released as open source.
+Statics is a macOS menu bar app that shows CPU, GPU, memory, network, storage and battery. It has the information design of iStat Menus on real Liquid Glass. It is built for its owner first, then released as open source.
 
 ![The dropdown with a card open, in dark and light mode](images/panel.png)
 
@@ -24,7 +24,7 @@ Items marked **†** are defaults chosen while writing this spec. The owner has 
 - Weather, clock, fan control, a full sensor list and a theme editor.
 - Intel Macs, macOS 15 or older, and the App Store.
 
-**Privacy promise:** your readings never leave your Mac. Checking for updates is the only time statics goes online, and it asks first. No reading needs admin rights or a permission prompt.
+**Privacy promise:** your readings never leave your Mac. Checking for updates is the only time Statics goes online, and it asks first. No reading needs admin rights or a permission prompt.
 
 ## Menu bar item
 
@@ -51,7 +51,7 @@ One item holds several live readings. Clicking anywhere on it opens the dropdown
 - **Colour:** on by default. In one-colour mode, efficiency cores are fainter.
 - **Battery:** drawn to match macOS 27. The number sits inside without a % sign, and a bolt appears beside it while plugged in, even when full. It is yellow in Low Power Mode, and otherwise red at 20% or less. Draw it ourselves and include no Apple artwork.
 - **Notch:** the default item is about 235 points wide. When part of it is hidden, the Menu Bar settings tab says how much and suggests what to do.
-- **Nothing selected:** if every metric is off, show the statics icon so the app can still be opened. †
+- **Nothing selected:** if every metric is off, show the Statics icon so the app can still be opened. †
 
 Draw the item as one image. Only one-colour mode can use a template image, so colour mode must redraw when the menu bar switches between light and dark. Don't set a tooltip, because they can get stuck on macOS 27.
 
@@ -175,7 +175,7 @@ The menu bar uses the same colours as the dropdown. On chips with a third core t
 - **Bars:** solid colour is the average, and a faint extension (32% opacity) reaches the peak. Battery shows charge only.
 - **Mirrored graphs:** download and read go up, upload and write go down. Scale them to the busiest moment in view.
 - **Hover:** the time replaces the middle label under the graph, and the figures replace the legend.
-- **Gaps:** time asleep or with statics closed stays empty, and hovering it says "Nothing recorded". A bar with some unrecorded minutes averages only the recorded ones.
+- **Gaps:** time asleep or with Statics closed stays empty, and hovering it says "Nothing recorded". A bar with some unrecorded minutes averages only the recorded ones.
 - **New install:** the empty part of the graph says "Recording since 14:05".
 - **Column graphs:** the last 44 updates, about 90 seconds at the default speed. Battery shows 24 hours in 30-minute bars.
 
@@ -203,7 +203,7 @@ The Menu Bar tab follows this prototype, including the live preview and notch wa
 
 - The gear at the bottom of the dropdown.
 - A right-click on the menu bar item, with the same Settings, About and Quit menu. Developers reported that right-clicks don't always arrive on macOS 27, so the gear is the main route.
-- Opening statics again from Finder or Spotlight. This matters because macOS can hide menu bar items. †
+- Opening Statics again from Finder or Spotlight. This matters because macOS can hide menu bar items. †
 
 ## First launch
 
@@ -334,7 +334,7 @@ All of these worked without admin rights on one M2 Max with macOS 27.3. The rese
 | Battery charge and time | `IOPowerSources` | -1 means macOS is still calculating |
 | Battery health | `system_profiler` | Matches System Information |
 | Battery cycles and temperature | `AppleSmartBattery` registry | Keys moved on macOS 27, so try both places |
-| Time off charger | Power change events | On first launch, look once in `pmset -g log`. It took 4.6 s of processor time. The same log fills in the charge graph for times statics wasn't running |
+| Time off charger | Power change events | On first launch, look once in `pmset -g log`. It took 4.6 s of processor time. The same log fills in the charge graph for times Statics wasn't running |
 | Uptime | `kern.boottime` | – |
 
 IOReport, SMC, `nettop` and the registry keys are private or undocumented. They can break in any macOS update, so test each one on every beta.
@@ -346,12 +346,12 @@ Details are in [the distribution report](research/distribution.md).
 1. **Personal build first.** Built locally, with no cost and no security prompts.
 2. **Before going public:** join Apple's developer programme at 99 USD a year. The owner's legal name will be visible in the app's signature.
 3. **First public release:** a signed and notarized DMG on GitHub Releases, plus a personal Homebrew tap using the same file: `brew install --cask rollokd/tap/statics`.
-4. **Updates:** Sparkle, with the owner's signing key backed up. The feed and every download are signed, and statics refuses anything else. Without an Apple certificate, losing the key means everyone must reinstall by hand. Downloads are in the public repository `rollokd/statics-releases`. A version found by an automatic check waits in the menu and colours the gear, rather than opening a window. The Homebrew entry declares `auto_updates true`.
+4. **Updates:** Sparkle, with the owner's signing key backed up. The feed and every download are signed, and Statics refuses anything else. Without an Apple certificate, losing the key means everyone must reinstall by hand. Downloads are in the public repository `rollokd/statics-releases`. A version found by an automatic check waits in the menu and colours the gear, rather than opening a window. The Homebrew entry declares `auto_updates true`.
 5. **Later:** apply to the official Homebrew repository at 225 stars, or 75 if someone else submits it.
 
 **Licence:** MIT, with a `THIRD_PARTY_NOTICES` file for any copied code. Don't copy from GPL projects. For temperature sensors, don't copy the Stats project's `bridge.h`, because its origin is unclear.
 
-**Name:** "statics" for now. Check trademarks and other Mac apps before release.
+**Name:** "Statics" for now. Check trademarks and other Mac apps before release.
 
 ## Build order
 

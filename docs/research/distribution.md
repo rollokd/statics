@@ -1,4 +1,4 @@
-# Distributing statics: Homebrew, DMG, signing, updates, licences
+# Distributing Statics: Homebrew, DMG, signing, updates, licences
 
 Checked 16 December 2026 against primary sources, on macOS 27.3 with Homebrew 7.0.21.
 Statements carry a source link. Anything marked **Inference** is my reasoning, and **Local check** is something I ran here.
@@ -80,7 +80,7 @@ Quarantine is the marker macOS puts on downloads, and it triggers these first-op
 - The official repo [does not accept formulae whose main output is a native `.app`](https://docs.brew.sh/Acceptable-Formulae#native-macos-applications). This works only in a personal tap.
 - Users need [Xcode or the Command Line Tools](https://docs.brew.sh/Installation#macos-requirements).
 - **Inference:** Homebrew's quarantine code covers casks, not formulae, and a local build gets an ad-hoc signature, so no Gatekeeper prompt should appear. Not tested end to end.
-- **Inference:** the app lands in Homebrew's own folder, so Finder, Spotlight and launch-at-login need care. Whether Command Line Tools alone suffice depends on how statics is built; asset catalogs may need full Xcode.
+- **Inference:** the app lands in Homebrew's own folder, so Finder, Spotlight and launch-at-login need care. Whether Command Line Tools alone suffice depends on how Statics is built; asset catalogs may need full Xcode.
 - Taps can also publish prebuilt ["bottles"](https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap). These might avoid both compiling and the prompt, but I have not tested that, and it would give users none of the assurance notarization provides.
 
 ## Apple Developer Program
@@ -103,7 +103,7 @@ Apple's [notarization requirements](https://developer.apple.com/documentation/se
 - Its source also [talks to the SMC through IOKit](https://github.com/exelban/stats/blob/master/SMC/smc.swift).
 - Its only hardened runtime exception is disabled library validation.
 
-Library validation allows [Apple-signed libraries and those from the same team](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.cs.disable-library-validation). **Inference:** statics can therefore use libIOReport with no exception, and should not copy Stats' one.
+Library validation allows [Apple-signed libraries and those from the same team](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.cs.disable-library-validation). **Inference:** Statics can therefore use libIOReport with no exception, and should not copy Stats' one.
 
 The real risk is compatibility: Apple can change private APIs in any macOS release, so readings need to fail gracefully. **Inference:** plan on no Mac App Store version, since App Review has different rules. I did not research that route.
 
@@ -132,14 +132,14 @@ The real risk is compatibility: Apple can change private APIs in any macOS relea
 | [freedomtan/sensors](https://github.com/freedomtan/sensors/blob/master/LICENSE) | BSD-3-Clause | Yes, keep its notice |
 | [aristocratos/btop](https://github.com/aristocratos/btop/blob/main/LICENSE) | Apache-2.0 | Yes: include the licence, keep notices, [mark changed files](https://www.apache.org/licenses/LICENSE-2.0) |
 | [Sparkle](https://github.com/sparkle-project/Sparkle/blob/2.x/LICENSE) | MIT-style, plus bundled third-party notices | Yes, ship its licence file |
-| [iGlance](https://github.com/iglance/iGlance/blob/master/LICENSE), [iSMC](https://github.com/dkorunic/iSMC/blob/master/LICENSE), [Ice](https://github.com/jordanbaird/Ice/blob/main/LICENSE) | GPL-3.0 | Learn only, unless statics is GPL-compatible |
-| [smcFanControl](https://github.com/hholtmann/smcFanControl/blob/master/LICENSE), [MenuMeters](https://github.com/yujitach/MenuMeters/blob/master/LICENSE) | GPL-2.0 | Learn only, unless statics is GPL-compatible |
+| [iGlance](https://github.com/iglance/iGlance/blob/master/LICENSE), [iSMC](https://github.com/dkorunic/iSMC/blob/master/LICENSE), [Ice](https://github.com/jordanbaird/Ice/blob/main/LICENSE) | GPL-3.0 | Learn only, unless Statics is GPL-compatible |
+| [smcFanControl](https://github.com/hholtmann/smcFanControl/blob/master/LICENSE), [MenuMeters](https://github.com/yujitach/MenuMeters/blob/master/LICENSE) | GPL-2.0 | Learn only, unless Statics is GPL-compatible |
 
 **Warning about Stats:** its [`Modules/Sensors/bridge.h`](https://github.com/exelban/stats/blob/master/Modules/Sensors/bridge.h) says it is "Based on" a MenuMeters file. MenuMeters is GPL-2.0, though that file itself [traces back to freedomtan's BSD-3-Clause code](https://github.com/yujitach/MenuMeters/blob/master/hardware_reader/applesilicon_hardware_reader.m). The MIT label may not cover everything there. For temperature sensors, start from the freedomtan original or write our own.
 
 Copyright [does not cover ideas, procedures or methods of operation](https://www.copyright.gov/title17/92chap1.html) (US law). Learning which channels and keys exist, then writing our own Swift, is different from translating someone's code line by line, which may be a derivative work. iStat Menus is proprietary: take inspiration, not its icons, artwork or name.
 
-**Suggestion (inference, not legal advice):** use MIT for statics, matching its closest peers, with a `THIRD_PARTY_NOTICES` file for any copied code. Choose a licence before publishing: without one, others get no general right to reuse the code.
+**Suggestion (inference, not legal advice):** use MIT for Statics, matching its closest peers, with a `THIRD_PARTY_NOTICES` file for any copied code. Choose a licence before publishing: without one, others get no general right to reuse the code.
 
 ## Recommended path
 
@@ -155,4 +155,4 @@ Copyright [does not cover ideas, procedures or methods of operation](https://www
 - A tap formula or tap bottle installing a menu bar app without prompts.
 - Which Homebrew release first dropped `--no-quarantine` (only that it is absent in 7.0.21).
 - Apple's developer forum answers on private APIs: the site blocked automated reading, so this report relies on Apple's documentation and the Stats inspection.
-- Whether the statics name is free to use, and the local price of membership.
+- Whether the Statics name is free to use, and the local price of membership.

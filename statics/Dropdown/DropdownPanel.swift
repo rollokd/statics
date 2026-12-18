@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// A borderless window that takes keyboard input without making statics the active app.
+/// A borderless window that takes keyboard input without making Statics the active app.
 final class DropdownPanel: NSPanel {
     private let model: DropdownModel
     var onSettings: () -> Void = {}
@@ -19,7 +19,7 @@ final class DropdownPanel: NSPanel {
         isReleasedWhenClosed = false
         animationBehavior = .none
         collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .ignoresCycle]
-        setAccessibilityLabel("statics")
+        setAccessibilityLabel("Statics")
         pointer.onMove = { [weak self] in self?.pointerMoved($0) }
         content.view.addTrackingArea(NSTrackingArea(
             rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: pointer))

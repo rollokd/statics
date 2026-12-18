@@ -1,4 +1,4 @@
-/// The six things statics measures, in their default order in the dropdown.
+/// The six things Statics measures, in their default order in the dropdown.
 enum Metric: String, CaseIterable, Identifiable, Sendable, Codable {
     case cpu, gpu, memory, network, storage, battery
 

@@ -81,7 +81,7 @@ private struct GeneralSettings: View {
                     ForEach(Preferences.intervals, id: \.self) { Text($0 == 1 ? "1 second" : "\($0) seconds").tag($0) }
                 }
             } footer: {
-                Text("Faster updates use more power. In Low Power Mode, statics updates every 5 seconds or slower.").foregroundStyle(.secondary)
+                Text("Faster updates use more power. In Low Power Mode, Statics updates every 5 seconds or slower.").foregroundStyle(.secondary)
             }
             Section {
                 Picker("Colours", selection: $preferences.colours) { ForEach(ColourSet.allCases, id: \.self) { Text($0.name).tag($0) } }

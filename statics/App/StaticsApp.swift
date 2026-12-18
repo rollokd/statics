@@ -106,7 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The tests load into the app, and mustn't open windows or record anything.
     private var isRunningTests: Bool { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil }
 
-    /// Opening statics again from Finder or Spotlight, in case macOS has hidden the menu bar item.
+    /// Opening Statics again from Finder or Spotlight, in case macOS has hidden the menu bar item.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         presenter.open()
         return false

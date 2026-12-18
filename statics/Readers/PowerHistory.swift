@@ -1,7 +1,7 @@
 import Foundation
 
 /// The battery's past, from macOS's own power log, which goes back about a week.
-/// Reading it takes about five seconds of processor time, so it is used only for what statics didn't see itself.
+/// Reading it takes about five seconds of processor time, so it is used only for what Statics didn't see itself.
 enum PowerHistory {
     struct Entry: Equatable, Sendable {
         let date: Date

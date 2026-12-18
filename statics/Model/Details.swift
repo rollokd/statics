@@ -46,7 +46,7 @@ struct Facts: Sendable, Equatable {
     var driveHealth: Double?
 }
 
-/// Bytes moved since midnight, counted only while statics is running.
+/// Bytes moved since midnight, counted only while Statics is running.
 struct DayTotals: Sendable, Equatable, Codable {
     var day: Date
     var received: UInt64 = 0

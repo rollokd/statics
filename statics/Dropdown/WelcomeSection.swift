@@ -1,7 +1,7 @@
 import ServiceManagement
 import SwiftUI
 
-/// Shown at the top of the column until it is dismissed, the first time statics runs.
+/// Shown at the top of the column until it is dismissed, the first time Statics runs.
 struct WelcomeSection: View {
     let preferences: Preferences
     let updater: Updater
@@ -10,7 +10,7 @@ struct WelcomeSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Welcome to statics").font(.system(size: 13, weight: .semibold))
+            Text("Welcome to Statics").font(.system(size: 13, weight: .semibold))
             Text("Point at a section for its details. Your readings never leave this Mac.")
                 .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if Updater.isAvailable {
@@ -32,7 +32,7 @@ struct WelcomeSection: View {
     }
 }
 
-/// Whether statics opens when the user logs in. macOS keeps this setting, and people can also change it in System Settings.
+/// Whether Statics opens when the user logs in. macOS keeps this setting, and people can also change it in System Settings.
 @MainActor
 enum LoginItem {
     static var isOn: Bool { SMAppService.mainApp.status == .enabled }

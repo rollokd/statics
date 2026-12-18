@@ -44,12 +44,12 @@ Shares of one core while switching four times a second, from `-sweep 12`. Window
 
 | | Sliding between cards | Switching at once |
 |---|---|---|
-| statics | 23% | 18% |
+| Statics | 23% | 18% |
 | WindowServer, CPU | 46% | 24% |
 | WindowServer, GPU | 32% | 6% |
 | Switches that showed an app list | 8 of 46 | 46 of 46 |
 
-Drawing a new card takes about 40 ms of processor time, spread across SwiftUI's layout with no single slow part. At one switch a second, statics uses 7% and Apple's tools 6%.
+Drawing a new card takes about 40 ms of processor time, spread across SwiftUI's layout with no single slow part. At one switch a second, Statics uses 7% and Apple's tools 6%.
 
 A two-hour run with the dropdown closed stayed at 1.1% and 1.9 mW, and memory stayed at 18 MB. History was saved every five minutes and read back without gaps.
 
@@ -78,7 +78,7 @@ With a throwaway key, a separate bundle identifier and a local server:
 | Closing on any release of the mouse button | Press and hold closed the dropdown as it opened | Only a press that began while it was open counts |
 | Waiting for the save to finish on the main queue when quitting | The app hung, because that queue is blocked while quitting | The reply goes through the run loop |
 | Reading the charger history at launch | 3.3% of a core and 160 mW for the first 30 seconds | Read when the battery card first opens, so it shows a dash for about 5 seconds |
-| Listing every app with any activity | Idle apps at "0 KB/s", and our own tools as busy apps | There is a minimum, and our tools count as statics |
+| Listing every app with any activity | Idle apps at "0 KB/s", and our own tools as busy apps | There is a minimum, and our tools count as Statics |
 | Reading VoiceOver text from the view objects | Nothing came back | Asks through the accessibility system from another thread |
 | Setting a high-contrast appearance to test that look | SwiftUI ignored it | A debug argument switches the look on |
 | Moving the real pointer by code to test hover | No movement arrived. A control program showed that no app gets it | Jumps in from outside, which does arrive |
@@ -88,8 +88,8 @@ With a throwaway key, a separate bundle identifier and a local server:
 | Sliding from one card to the next | Two sheets of moving glass took six times the GPU time of switching at once | Only opening and closing a card slide |
 | Starting the app list as soon as a card opens | Passing over the battery section started a six-second search of the power log | Lists wait 0.15 s and the search 0.3 s, and going back to a card shows its last list |
 | Taking pictures of the dropdown with nothing behind it | The glass showed pale smears that are not on screen | Pictures are taken over a background |
-| Asking macOS to make statics active before showing a window | It refused, and Settings opened behind the app in use | The window is ordered to the front as well. `-check` tests it |
-| Searching the power log with `grep` through a shell | `pmset` and `grep` appeared in "Your apps" on the battery card | statics searches the log itself |
+| Asking macOS to make Statics active before showing a window | It refused, and Settings opened behind the app in use | The window is ordered to the front as well. `-check` tests it |
+| Searching the power log with `grep` through a shell | `pmset` and `grep` appeared in "Your apps" on the battery card | Statics searches the log itself |
 | Lightening the menu bar's colours by 28% | They looked faint and didn't match the dropdown | Same colours in both |
 
 ## Differences from the spec

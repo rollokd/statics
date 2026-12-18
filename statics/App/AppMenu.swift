@@ -20,8 +20,8 @@ final class AppMenu: NSObject {
             menu.addItem(withTitle: title, action: #selector(update), keyEquivalent: "").target = self
         }
         menu.addItem(.separator())
-        menu.addItem(withTitle: "About statics", action: #selector(about), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "Quit statics", action: #selector(quit), keyEquivalent: "q").target = self
+        menu.addItem(withTitle: "About Statics", action: #selector(about), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Quit Statics", action: #selector(quit), keyEquivalent: "q").target = self
         return menu
     }
 

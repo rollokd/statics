@@ -78,7 +78,7 @@ actor Sampler {
         await deliver(.change(sample))
     }
 
-    /// Adds what macOS knows about the battery from before statics was running.
+    /// Adds what macOS knows about the battery from before Statics was running.
     func fillCharge(_ entries: [PowerHistory.Entry]) async {
         guard !entries.isEmpty else { return }
         let latest = battery.read().map { PowerHistory.Entry(date: .now, onBattery: $0.state == .onBattery, charge: $0.charge) }

@@ -43,7 +43,7 @@ struct History: Sendable, Equatable {
         }
     }
 
-    /// Fills in the charge for minutes statics didn't record, between readings from macOS's power log.
+    /// Fills in the charge for minutes Statics didn't record, between readings from macOS's power log.
     /// It only draws a line where little can have happened: the same power source at both ends, and the same charge or a short gap.
     mutating func fillCharge(_ entries: [PowerHistory.Entry], now: Date) {
         let current = Self.minute(of: now)

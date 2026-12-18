@@ -39,7 +39,7 @@ struct MenuBarContent: Equatable {
     static let graphBars = 16
     private static let full = Int(barHeight * 2)
 
-    /// Empty when everything is turned off, which shows the statics icon.
+    /// Empty when everything is turned off, which shows the Statics icon.
     let parts: [Part]
     let labels: MenuBarLabels
     let colours: ColourSet

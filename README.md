@@ -1,6 +1,6 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# statics
+# Statics
 
 A macOS menu bar app that shows CPU, GPU, memory, network, storage and battery on Liquid Glass.
 
@@ -19,7 +19,7 @@ Needs macOS 26 or newer on Apple silicon, and Xcode 27.
 
 ```
 xcodebuild -project statics.xcodeproj -scheme statics -configuration Release -derivedDataPath build build
-open build/Build/Products/Release/statics.app
+open build/Build/Products/Release/Statics.app
 ```
 
 To run the tests, use `-configuration Debug` and replace the last `build` with `test`. `scripts/package.sh` makes a DMG for your own use. `scripts/release.sh` also makes the signed update feed, and needs the owner's signing key.
@@ -28,7 +28,7 @@ If Xcode asks for your GitHub password while fetching Sparkle, choose Deny. It i
 
 ### Check it without clicking
 
-Debug builds take arguments that drive the app and then quit. Run `build/Build/Products/Debug/statics.app/Contents/MacOS/statics` with one of these:
+Debug builds take arguments that drive the app and then quit. Run `build/Build/Products/Debug/Statics.app/Contents/MacOS/Statics` with one of these:
 
 | Argument | What it does |
 |---|---|

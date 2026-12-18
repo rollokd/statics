@@ -3,7 +3,7 @@ import Foundation
 
 /// The readings that are only worth taking while the dropdown is open.
 final class DetailsReader {
-    // Set up on first use, so statics costs nothing extra until the dropdown is first opened.
+    // Set up on first use, so Statics costs nothing extra until the dropdown is first opened.
     private lazy var speeds = IOReport()
     private lazy var sensors = SMC()
 

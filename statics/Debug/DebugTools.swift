@@ -3,7 +3,7 @@ import AppKit
 import ScreenCaptureKit
 import SwiftUI
 
-/// Debug builds only. `statics -check <folder>` opens and closes the dropdown in several ways, prints what
+/// Debug builds only. `Statics -check <folder>` opens and closes the dropdown in several ways, prints what
 /// happened (real clicks can't be simulated: macOS handles them outside the app), saves pictures of the dropdown over a moving background, and quits. It only captures our own windows.
 @MainActor
 enum DebugTools {
@@ -102,7 +102,7 @@ enum DebugTools {
 
         presenter.open(); await wait(0.5); report("opens without a click", open: true)
         let panel = NSApp.windows.first { $0 is DropdownPanel }!
-        print(panel.isKeyWindow ? "PASS" : "FAIL", "dropdown has the keyboard; statics is active:", NSApp.isActive)
+        print(panel.isKeyWindow ? "PASS" : "FAIL", "dropdown has the keyboard; Statics is active:", NSApp.isActive)
         panel.sendEvent(key(53, "\u{1b}", in: panel)); await wait(0.3); report("Escape closes", open: false)
 
         presenter.open(); await wait(0.5)
@@ -113,7 +113,7 @@ enum DebugTools {
         NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
         await wait(0.3); report("display change closes", open: false)
 
-        // macOS usually refuses to make statics active here, as it sometimes does after a real click.
+        // macOS usually refuses to make Statics active here, as it sometimes does after a real click.
         app.settings.show(); await wait(0.6)
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         let front = windows.first { $0[kCGWindowLayer as String] as? Int == 0 }?[kCGWindowNumber as String] as? Int
@@ -132,7 +132,7 @@ enum DebugTools {
         print("column", app.dropdown.columnFrame, "window", panel.frame, "screen", panel.screen?.visibleFrame ?? .zero)
     }
 
-    /// `statics -cards <folder>` opens each card with real readings and saves a picture. `-light YES` uses light mode, and `-stay <seconds>` waits longer on each.
+    /// `Statics -cards <folder>` opens each card with real readings and saves a picture. `-light YES` uses light mode, and `-stay <seconds>` waits longer on each.
     private static func cards(_ app: AppDelegate, folder: URL) async {
         setvbuf(stdout, nil, _IOLBF, 0)
         await wait(UserDefaults.standard.double(forKey: "warmup") + 1)
@@ -181,7 +181,7 @@ enum DebugTools {
         }
     }
 
-    /// Prints the processor time used by statics, by the Apple tools it runs and by WindowServer, as shares of one core.
+    /// Prints the processor time used by Statics, by the Apple tools it runs and by WindowServer, as shares of one core.
     private static func sweep(_ app: AppDelegate, for seconds: Double) async {
         setvbuf(stdout, nil, _IOLBF, 0)
         if UserDefaults.standard.object(forKey: "lists") != nil, !UserDefaults.standard.bool(forKey: "lists") { app.dropdown.onCardChange = { _ in } }
@@ -227,13 +227,13 @@ enum DebugTools {
             }
             let time = (ContinuousClock.now - start) / .seconds(1), ownAfter = used(RUSAGE_SELF), toolsAfter = used(RUSAGE_CHILDREN), serverAfter = await windowServer()
             func share(_ value: Double) -> String { String(format: "%5.1f%%", 100 * value / time) }
-            print(name.padding(toLength: 20, withPad: " ", startingAt: 0), "statics", share(ownAfter - own), " tools", share(toolsAfter - tools), " WindowServer", share(serverAfter.cpu - server.cpu), " its GPU", share(serverAfter.gpu - server.gpu), step > 0 ? " lists shown before moving on: \(filled) of \(step)" : "")
+            print(name.padding(toLength: 20, withPad: " ", startingAt: 0), "Statics", share(ownAfter - own), " tools", share(toolsAfter - tools), " WindowServer", share(serverAfter.cpu - server.cpu), " its GPU", share(serverAfter.gpu - server.gpu), step > 0 ? " lists shown before moving on: \(filled) of \(step)" : "")
         }
     }
 
     private static func others(for seconds: Double) async {
         let lists = AppLists { _, _ in }
-        /// Both statics and the tools it runs.
+        /// Both Statics and the tools it runs.
         func spent() -> Double {
             [RUSAGE_SELF, RUSAGE_CHILDREN].reduce(0) { total, who in
                 var usage = rusage()
@@ -268,7 +268,7 @@ enum DebugTools {
         }
     }
 
-    /// `statics -dump <seconds>` prints readings as they arrive, to compare with Apple's tools, and how often the menu bar item was redrawn.
+    /// `Statics -dump <seconds>` prints readings as they arrive, to compare with Apple's tools, and how often the menu bar item was redrawn.
     /// With `-bar <file>` it also saves the menu bar image over a dark and a light background.
     private static func dump(_ app: AppDelegate, for seconds: Double) async {
         setvbuf(stdout, nil, _IOLBF, 0)
@@ -388,7 +388,7 @@ enum DebugTools {
         print(lines.isEmpty ? "nothing" : lines.joined(separator: "\n"))
     }
 
-    /// `statics -styles <file>` draws every menu bar style with sample readings, on dark and light.
+    /// `Statics -styles <file>` draws every menu bar style with sample readings, on dark and light.
     static func styles(_ file: String) {
         var sample = Sample()
         let tiers = [CoreTier(name: "Efficiency", role: .efficiency), CoreTier(name: "Performance", role: .performance)]

@@ -9,7 +9,7 @@ tools=build/SourcePackages/artifacts/sparkle/Sparkle/bin
 folder=build/release
 
 scripts/package.sh
-plist=build/Build/Products/Release/statics.app/Contents/Info.plist
+plist=build/Build/Products/Release/Statics.app/Contents/Info.plist
 version=$(plutil -extract CFBundleShortVersionString raw "$plist")
 notes=docs/releases/$version.md
 [ -f "$notes" ] || { echo "Write $notes first."; exit 1; }
@@ -19,13 +19,13 @@ key=$("$tools/generate_keys" --account statics -p)
 
 rm -rf "$folder"
 mkdir -p "$folder"
-cp build/statics.dmg "$folder/statics.dmg"
-cp "$notes" "$folder/statics.md"
+cp build/Statics.dmg "$folder/Statics.dmg"
+cp "$notes" "$folder/Statics.md"
 "$tools/generate_appcast" --account statics --embed-release-notes \
     --download-url-prefix "https://github.com/$repository/releases/download/v$version/" "$folder"
-echo "statics $version is in $folder"
+echo "Statics $version is in $folder"
 
 if [ "${1:-}" = --publish ]; then
     [ -z "$(git status --porcelain)" ] || { echo "Commit your changes first."; exit 1; }
-    gh release create "v$version" "$folder/statics.dmg" "$folder/appcast.xml" --repo "$repository" --title "statics $version" --notes-file "$notes"
+    gh release create "v$version" "$folder/Statics.dmg" "$folder/appcast.xml" --repo "$repository" --title "Statics $version" --notes-file "$notes"
 fi
