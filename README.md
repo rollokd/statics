@@ -11,7 +11,19 @@ A macOS menu bar app that shows CPU, GPU, memory, network, storage and battery o
 - **24 hours of history**, kept only on your Mac.
 - **Light on your Mac:** about 1% of one core with the dropdown closed, on an M2 Max.
 
-It isn't released yet. The design is in [docs/spec.md](docs/spec.md), and [docs/worklog.md](docs/worklog.md) says what has been built, tested and tried.
+## Install
+
+Statics is in beta. It needs macOS 26 or newer on Apple silicon.
+
+1. Download `Statics.dmg` from [the latest release](https://github.com/rollokd/statics/releases/latest), open it, and drag Statics into Applications.
+2. Open Statics. macOS blocks it, because Apple hasn't checked it: that needs a paid developer account, which this project doesn't have yet.
+3. Go to System Settings > Privacy & Security, scroll down and click **Open Anyway**.
+
+You only do this once. After that, Statics can update itself, and it refuses any update that isn't signed with this project's key. If you'd rather not trust the download, [build it yourself](#build).
+
+Your readings never leave your Mac. Statics only goes online to check for updates, and you can turn that off.
+
+The design is in [docs/spec.md](docs/spec.md), and [docs/worklog.md](docs/worklog.md) says what has been built, tested and tried.
 
 ## Build
 

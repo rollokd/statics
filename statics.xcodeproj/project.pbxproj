@@ -156,7 +156,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.rollokd.statics;
 				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
 				INFOPLIST_FILE = Config/Info.plist;
-				UPDATE_FEED = "https://github.com/rollokd/statics-releases/releases/latest/download/appcast.xml";
+				UPDATE_FEED = "https://github.com/rollokd/statics/releases/latest/download/appcast.xml";
 				UPDATE_KEY = "/h32CGvJmM2cuZCjOgYLMgPCVgwVZckpALogl3eBxHg=";
 				PRODUCT_NAME = Statics;
 				PRODUCT_MODULE_NAME = statics;
@@ -179,7 +179,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.rollokd.statics;
 				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
 				INFOPLIST_FILE = Config/Info.plist;
-				UPDATE_FEED = "https://github.com/rollokd/statics-releases/releases/latest/download/appcast.xml";
+				UPDATE_FEED = "https://github.com/rollokd/statics/releases/latest/download/appcast.xml";
 				UPDATE_KEY = "/h32CGvJmM2cuZCjOgYLMgPCVgwVZckpALogl3eBxHg=";
 				PRODUCT_NAME = Statics;
 				PRODUCT_MODULE_NAME = statics;

@@ -344,9 +344,9 @@ IOReport, SMC, `nettop` and the registry keys are private or undocumented. They 
 Details are in [the distribution report](research/distribution.md).
 
 1. **Personal build first.** Built locally, with no cost and no security prompts.
-2. **Before going public:** join Apple's developer programme at 99 USD a year. The owner's legal name will be visible in the app's signature.
-3. **First public release:** a signed and notarized DMG on GitHub Releases, plus a personal Homebrew tap using the same file: `brew install --cask rollokd/tap/statics`.
-4. **Updates:** Sparkle, with the owner's signing key backed up. The feed and every download are signed, and Statics refuses anything else. Without an Apple certificate, losing the key means everyone must reinstall by hand. Downloads are in the public repository `rollokd/statics-releases`. A version found by an automatic check waits in the menu and colours the gear, rather than opening a window. The Homebrew entry declares `auto_updates true`.
+2. **Later:** join Apple's developer programme at 99 USD a year. The owner's legal name will be visible in the app's signature.
+3. **First public release:** a beta DMG on GitHub Releases, without an Apple certificate, so people click "Open Anyway" once. After joining, a signed and notarized DMG, plus a personal Homebrew tap using the same file: `brew install --cask rollokd/tap/statics`.
+4. **Updates:** Sparkle, with the owner's signing key backed up. The feed and every download are signed, and Statics refuses anything else. Without an Apple certificate, losing the key means everyone must reinstall by hand. Downloads are on the releases page of this repository. A version found by an automatic check waits in the menu and colours the gear, rather than opening a window. The Homebrew entry declares `auto_updates true`.
 5. **Later:** apply to the official Homebrew repository at 225 stars, or 75 if someone else submits it.
 
 **Licence:** MIT, with a `THIRD_PARTY_NOTICES` file for any copied code. Don't copy from GPL projects. For temperature sensors, don't copy the Stats project's `bridge.h`, because its origin is unclear.
@@ -389,4 +389,4 @@ Each step ends with something usable.
 
 ## Where this came from
 
-The decisions and their reasons are in Linear, on [the map for this spec](https://linear.app/rkd-projects/issue/RKD-75). The prototype is on the local branch `prototype/glass-panel`, in `prototypes/glass-panel`. It is throwaway code: use it for look, sizes and hover timing, not as a starting point.
+The decisions, their reasons and the throwaway prototype are in the owner's own notes, not in this repository.
