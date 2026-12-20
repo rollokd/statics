@@ -86,7 +86,7 @@ struct MenuBarImage {
             return Piece(width: 9 + piece.width) { x in
                 for (index, letter) in metric.shortName.enumerated() {
                     let letter = String(letter)
-                    text(letter, labelFont, x: x + (6 - width(letter, labelFont)) / 2, middle: 17.5 - CGFloat(index) * 6.5, opacity: 0.75)
+                    text(letter, labelFont, x: x + (6 - width(letter, labelFont)) / 2, middle: 17.5 - CGFloat(index) * 6.5)
                 }
                 piece.draw(x + 9)
             }
@@ -112,7 +112,7 @@ struct MenuBarImage {
             let box = NSRect(x: x, y: (Self.height - boxHeight) / 2, width: width + padding * 2, height: boxHeight)
             fill(box, ink.withAlphaComponent(0.22), radius: 4)
             let outline = NSBezierPath(roundedRect: box.insetBy(dx: 0.5, dy: 0.5), xRadius: 3.5, yRadius: 3.5)
-            ink.withAlphaComponent(0.6).setStroke()
+            ink.setStroke()
             outline.stroke()
             draw(NSPoint(x: box.minX + padding, y: box.minY + padding))
         }
@@ -147,7 +147,7 @@ struct MenuBarImage {
             for (index, pair) in bars.enumerated() {
                 guard let pair else { continue }
                 let x = corner.x + CGFloat(index) * Self.graphStep, up = CGFloat(pair.up) / 2, down = CGFloat(pair.down) / 2
-                fill(NSRect(x: x, y: middle + 0.3, width: 1.8, height: up), ink.withAlphaComponent(0.7), radius: 0.5)
+                fill(NSRect(x: x, y: middle + 0.3, width: 1.8, height: up), ink, radius: 0.5)
                 fill(NSRect(x: x, y: middle - 0.3 - down, width: 1.8, height: down), accent(metric), radius: 0.5)
             }
         }
@@ -253,9 +253,9 @@ struct MenuBarImage {
 
     private func width(_ text: String, _ font: NSFont) -> CGFloat { ceil((text as NSString).size(withAttributes: [.font: font]).width) }
 
-    private func text(_ text: String, _ font: NSFont, x: CGFloat, middle: CGFloat, opacity: CGFloat = 1) {
+    private func text(_ text: String, _ font: NSFont, x: CGFloat, middle: CGFloat) {
         (text as NSString).draw(
             at: NSPoint(x: x, y: middle - font.capHeight / 2 + font.descender),
-            withAttributes: [.font: font, .foregroundColor: ink.withAlphaComponent(opacity)])
+            withAttributes: [.font: font, .foregroundColor: ink])
     }
 }
