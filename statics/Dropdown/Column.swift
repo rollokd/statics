@@ -272,7 +272,7 @@ private struct ChargeGraph: View {
 
     var body: some View {
         let graph = HistoryGraph(model.history, metric: .battery, minutes: History.minutes, minutesPerBar: 30, now: model.historyMinute)
-        BarGraph(bars: graph.bars, style: .single, first: palette.color(.battery))
+        BarGraph(bars: graph.bars, style: .single, first: palette.color(.battery), showsCharging: true)
     }
 }
 

@@ -24,6 +24,8 @@ struct GraphBar: Equatable, Sendable {
     var second = 0.0
     var firstPeak = 0.0
     var secondPeak = 0.0
+    /// For battery: on the charger for most of this bar.
+    var isPluggedIn = false
 }
 
 extension Metric {
@@ -60,7 +62,8 @@ struct HistoryGraph: Equatable, Sendable {
             let second = lanes.second.flatMap { history.summary($0, minutes: range) }
             // CPU is a stack, so its peak is the peak of the total.
             let peak = metric == .cpu ? history.summary(.cpuTotal, minutes: range) ?? first : first
-            return GraphBar(first: first.average, second: second?.average ?? 0, firstPeak: peak.peak, secondPeak: second?.peak ?? 0)
+            let pluggedIn = metric == .battery && (history.summary(.pluggedIn, minutes: range)?.average ?? 0) >= 0.5
+            return GraphBar(first: first.average, second: second?.average ?? 0, firstPeak: peak.peak, secondPeak: second?.peak ?? 0, isPluggedIn: pluggedIn)
         }
     }
 

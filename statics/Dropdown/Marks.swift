@@ -143,6 +143,9 @@ struct BarGraph: View {
     var second = Color.clear
     var showsPeaks = false
     var highlighted: Int?
+    /// For battery: shades time on the charger and turns low bars red, as Apple's battery graph does.
+    /// Tall graphs also get a strip underneath with a bolt for each time on the charger.
+    var showsCharging = false
     /// The smallest amount that fills a mirrored graph, so idle chatter doesn't look busy.
     nonisolated static let quietSpeed = 50_000.0
     @Environment(\.palette) private var palette
@@ -151,6 +154,10 @@ struct BarGraph: View {
         Canvas { context, size in
             guard !bars.isEmpty else { return }
             let step = size.width / CGFloat(bars.count), width = max(1, step - (step > 4 ? 1.6 : 1)), radius = min(width / 2, 2)
+            // Room under the bars for the charger strip.
+            let strip: CGFloat = showsCharging && size.height > 60 ? 10 : 0
+            let size = CGSize(width: size.width, height: size.height - strip)
+            if showsCharging { drawCharging(step: step, size: size, strip: strip, &context) }
             let seen = bars.compactMap { $0 }
             // Mirrored graphs share one scale, set by the busiest moment in view. The rest always go up to 100%.
             let up = style == .mirrored ? max(Self.quietSpeed, seen.map { showsPeaks ? $0.firstPeak : $0.first }.max() ?? 0) : 1
@@ -171,7 +178,8 @@ struct BarGraph: View {
                     let peak = min(base, max(height, scale * bar.firstPeak))
                     draw(y: base - peak, height: peak, first, palette.peakOpacity)
                 }
-                draw(y: base - height, height: height, first)
+                let isLow = showsCharging && !bar.isPluggedIn && bar.first <= Self.lowCharge
+                draw(y: base - height, height: height, isLow ? .red : first)
                 switch style {
                 case .single: break
                 case .stacked:
@@ -181,6 +189,38 @@ struct BarGraph: View {
                     if showsPeaks { draw(y: middle + 1, height: max(1.5, scale * bar.secondPeak), second, palette.peakOpacity * 1.25) }
                     draw(y: middle + 1, height: max(1.5, scale * bar.second), second)
                 }
+            }
+        }
+    }
+
+    /// Below this, a bar on battery is red. The same as the menu bar battery.
+    nonisolated static let lowCharge = 0.2
+
+    /// The runs of bars on the charger, as ranges of bar indices.
+    nonisolated static func chargingRuns(_ bars: [GraphBar?]) -> [Range<Int>] {
+        var runs: [Range<Int>] = [], start: Int?
+        for (index, bar) in bars.enumerated() {
+            if bar?.isPluggedIn == true { start = start ?? index; continue }
+            if let from = start { runs.append(from..<index); start = nil }
+        }
+        if let from = start { runs.append(from..<bars.count) }
+        return runs
+    }
+
+    private func drawCharging(step: CGFloat, size: CGSize, strip: CGFloat, _ context: inout GraphicsContext) {
+        for run in Self.chargingRuns(bars) {
+            let x = CGFloat(run.lowerBound) * step - 0.8, width = CGFloat(run.count) * step
+            context.fill(Path(CGRect(x: x, y: 0, width: width, height: size.height + strip / 2)), with: .color(first.opacity(0.3)))
+            guard strip > 0 else { continue }
+            let middle = size.height + strip / 2, centre = x + width / 2
+            let pill = CGRect(x: x, y: middle - 2, width: width, height: 4)
+            // Leave a gap for the bolt when there is room for it.
+            let gap: CGFloat = width >= 26 ? 12 : 0
+            for part in gap > 0 ? [pill.divided(atDistance: width / 2 - gap / 2, from: .minXEdge).slice, pill.divided(atDistance: width / 2 - gap / 2, from: .maxXEdge).slice] : [pill] {
+                context.fill(Path(roundedRect: part, cornerRadius: 2), with: .color(first))
+            }
+            if gap > 0 {
+                context.draw(Text(Image(systemName: "bolt.fill")).font(.system(size: 10, weight: .bold)).foregroundColor(first), at: CGPoint(x: centre, y: middle))
             }
         }
     }

@@ -51,6 +51,10 @@ struct HistoryTests {
         #expect(charge(200) == nil)
         #expect(charge(405) == nil)
         #expect(abs(try #require(charge(600)) - 0.3) < 0.001)
+        func pluggedIn(_ offset: Int) -> Double? { history.summary(.pluggedIn, minutes: minute + offset..<minute + offset + 1)?.average }
+        #expect(pluggedIn(30) == 0)
+        #expect(pluggedIn(600) == 1)
+        #expect(pluggedIn(405) == nil)
         #expect(history.summary(.cpuTotal, minutes: minute..<minute + 900) == nil)
         #expect(history.firstMinute == before)
     }
@@ -73,6 +77,27 @@ struct HistoryTests {
         let loaded = file.load()
         #expect(loaded.history == history)
         #expect(loaded.totals == totals)
+    }
+
+    @Test func readsAFileFromBeforeTheChargerWasRecorded() throws {
+        var history = History()
+        history.add([.gpu: 0.5, .charge: 0.8, .pluggedIn: 1], from: at(0), to: at(60))
+        // The same file as it was saved with ten lanes, before the charger lane was added.
+        let new = history.encoded(), header = 16, slots = History.minutes * 4, lanes = Lane.allCases.count
+        var old = Data(new.prefix(header + slots))
+        old.replaceSubrange(8..<12, with: withUnsafeBytes(of: Int32(lanes - 1).littleEndian) { Data($0) })
+        let cells = new.dropFirst(header + slots)
+        for slot in 0..<History.minutes { old += cells.dropFirst(slot * lanes * 12).prefix((lanes - 1) * 12) }
+        let loaded = try #require(History(old))
+        #expect(loaded.summary(.charge, minutes: minute..<minute + 1)?.average == 0.8)
+        #expect(loaded.summary(.gpu, minutes: minute..<minute + 1)?.average == 0.5)
+        #expect(loaded.summary(.pluggedIn, minutes: minute..<minute + 1) == nil)
+    }
+
+    @Test func findsTimeOnTheCharger() {
+        let bars: [GraphBar?] = [GraphBar(first: 0.5), GraphBar(first: 0.6, isPluggedIn: true), GraphBar(first: 0.7, isPluggedIn: true), nil, GraphBar(first: 0.9, isPluggedIn: true)]
+        #expect(BarGraph.chargingRuns(bars) == [1..<3, 4..<5])
+        #expect(BarGraph.chargingRuns([]) == [])
     }
 
     @Test func startsAgainFromADamagedFile() {

@@ -141,7 +141,7 @@ final class PowerTracker {
     func lookUpIfNeeded() async -> [PowerHistory.Entry] {
         guard needsLookup, isOnBattery != nil else { return [] }
         needsLookup = false
-        let entries = await PowerHistory.read()
+        let entries = await PowerHistory.read(since: .now - 86_400)
         if change == nil, let found = PowerHistory.lastChange(in: entries), found.onBattery == isOnBattery {
             change = Change(date: found.date, onBattery: found.onBattery)
         }

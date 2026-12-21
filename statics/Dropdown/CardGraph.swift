@@ -13,8 +13,8 @@ struct CardGraph: View {
         VStack(spacing: 6) {
             BarGraph(
                 bars: graph.bars, style: metric.graphStyle, first: palette.color(metric), second: palette.color(metric, .second),
-                showsPeaks: metric != .battery, highlighted: bar)
-                .frame(height: 92)
+                showsPeaks: metric != .battery, highlighted: bar, showsCharging: metric == .battery)
+                .frame(height: metric == .battery ? 102 : 92)
                 .overlay(alignment: .leading) { recordingSince(graph) }
                 .overlay(outline(model.focus.zone == .graph, radius: 6).padding(-4))
                 .contentShape(Rectangle())
@@ -72,7 +72,8 @@ struct CardGraph: View {
                 let names = metric.seriesNames
                 KeyRow(colour: palette.color(metric), name: names.first)
                 if let second = names.second { KeyRow(colour: palette.color(metric, .second), name: second) }
-                if metric != .battery { KeyRow(colour: palette.color(metric).opacity(palette.peakOpacity + 0.08), name: "Peak") }
+                if metric == .battery { KeyRow(colour: palette.color(metric).opacity(0.5), name: "On charger") }
+                else { KeyRow(colour: palette.color(metric).opacity(palette.peakOpacity + 0.08), name: "Peak") }
                 Spacer()
             }
         }
@@ -83,7 +84,7 @@ struct CardGraph: View {
         switch metric {
         case .cpu: return ["User " + Format.percent(bar.first), "System " + Format.percent(bar.second), "Peak " + Format.percent(bar.firstPeak)]
         case .gpu, .memory: return ["Average " + Format.percent(bar.first), "Peak " + Format.percent(bar.firstPeak)]
-        case .battery: return [Format.percent(bar.first)]
+        case .battery: return [Format.percent(bar.first), bar.isPluggedIn ? "On charger" : "On battery"]
         case .network, .storage:
             let marks = metric == .network ? ("↓", "↑") : ("R", "W")
             return ["\(marks.0) \(Format.speed(bar.first).text), peak \(Format.speed(bar.firstPeak).text)", "\(marks.1) \(Format.speed(bar.second).text), peak \(Format.speed(bar.secondPeak).text)"]
@@ -97,9 +98,10 @@ struct CardGraph: View {
         let seen = graph.bars.compactMap { $0 }
         guard !seen.isEmpty else { return "Nothing recorded" }
         let count = Double(seen.count)
+        // Averaged over the whole graph, only the charge means anything for battery.
         return figures(GraphBar(
             first: seen.map(\.first).reduce(0, +) / count, second: seen.map(\.second).reduce(0, +) / count,
-            firstPeak: seen.map(\.firstPeak).max()!, secondPeak: seen.map(\.secondPeak).max()!)).joined(separator: ", ")
+            firstPeak: seen.map(\.firstPeak).max()!, secondPeak: seen.map(\.secondPeak).max()!)).prefix(metric == .battery ? 1 : 3).joined(separator: ", ")
     }
 
     private func time(_ minute: Int) -> String { Format.clock(History.date(of: minute)) }

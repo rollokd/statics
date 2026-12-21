@@ -59,7 +59,7 @@ extension Sample {
         if let memory { lanes[.memory] = memory.usedShare }
         if let speed = network?.speed { lanes[.download] = speed.down; lanes[.upload] = speed.up }
         if let storage { lanes[.read] = storage.read; lanes[.write] = storage.write }
-        if let battery { lanes[.charge] = battery.charge }
+        if let battery { lanes[.charge] = battery.charge; lanes[.pluggedIn] = battery.state == .onBattery ? 0 : 1 }
         return lanes
     }
 }

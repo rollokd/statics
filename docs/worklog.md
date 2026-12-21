@@ -90,6 +90,7 @@ With a throwaway key, a separate bundle identifier and a local server:
 | Taking pictures of the dropdown with nothing behind it | The glass showed pale smears that are not on screen | Pictures are taken over a background |
 | Asking macOS to make Statics active before showing a window | It refused, and Settings opened behind the app in use | The window is ordered to the front as well. `-check` tests it |
 | Searching the power log with `grep` through a shell | `pmset` and `grep` appeared in "Your apps" on the battery card | Statics searches the log itself |
+| Asking `pmset -g log` for the power log | The log grew to 362,000 lines in a week, mostly other apps' power assertions, and printing it took 20 s of processor time | Statics reads the last day's files itself and asks only for records that mention the charge: 0.8 s |
 | Lightening the menu bar's colours by 28% | They looked faint and didn't match the dropdown | Same colours in both |
 
 ## Differences from the spec

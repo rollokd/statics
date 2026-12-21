@@ -51,13 +51,13 @@ struct ToolOutputTests {
     }
 
     @Test func findsTheLastChargerChange() throws {
-        let log = """
-            2026-12-16 09:00:00 +0000 Sleep  Using AC (Charge:100%)
-            2026-12-16 09:10:41 +0000 Assertions Summary- Using Batt (Charge:99%)
-            2026-12-16 10:00:00 +0000 Wake  Using BATT(Charge: 90)
-            2026-12-16 10:00:01 +0000 Wake  Something else
-            """
-        let entries = PowerHistory.entries(inLog: PowerHistory.lines(of: log, containing: "(Charge:"))
+        let records = [
+            (1_797_411_600, "Entering Sleep state due to 'Idle Sleep': Using AC (Charge:100%) 20 secs"),
+            (1_797_412_241, "Summary- [System: PrevIdle PrevDisp kDisp] Using Batt(Charge: 99)"),
+            (1_797_415_200, "Wake from Normal Sleep [CDNVA] : due to UserActivity Using BATT (Charge:90%)"),
+            (1_797_415_201, "Wake from Normal Sleep, something else"),
+        ].map { (date: Date(timeIntervalSince1970: Double($0.0)), message: $0.1) }
+        let entries = records.compactMap(PowerHistory.entry)
         #expect(entries.map(\.charge) == [1, 0.99, 0.9])
         let change = try #require(PowerHistory.lastChange(in: entries))
         #expect(change.onBattery)

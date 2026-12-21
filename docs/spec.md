@@ -334,7 +334,7 @@ All of these worked without admin rights on one M2 Max with macOS 27.3. The rese
 | Battery charge and time | `IOPowerSources` | -1 means macOS is still calculating |
 | Battery health | `system_profiler` | Matches System Information |
 | Battery cycles and temperature | `AppleSmartBattery` registry | Keys moved on macOS 27, so try both places |
-| Time off charger | Power change events | On first launch, look once in `pmset -g log`. It took 4.6 s of processor time. The same log fills in the charge graph for times Statics wasn't running |
+| Time off charger | Power change events | On first launch, read macOS's power log in `/var/log/powermanagement` directly, newest day first. That takes under a second, where `pmset -g log` grew to 20 s. The same log fills in the charge graph for times Statics wasn't running |
 | Uptime | `kern.boottime` | – |
 
 IOReport, SMC, `nettop` and the registry keys are private or undocumented. They can break in any macOS update, so test each one on every beta.
