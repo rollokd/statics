@@ -208,13 +208,13 @@ struct MenuBarImage {
             if look == .normal { context.setBlendMode(.destinationOut) }
             // "100" and the bolt only fit with the digits close together, as Apple draws them.
             let isTight = showsNumber && percent == 100 && pluggedIn
-            let font = NSFont.systemFont(ofSize: isTight ? 9.5 : percent < 100 ? 10.4 : 9, weight: isTight ? .medium : .semibold)
-            let style: [NSAttributedString.Key: Any] = [.font: font, .kern: isTight ? -0.7 : 0, .foregroundColor: look == .low ? ink : .black]
+            let font = NSFont.systemFont(ofSize: isTight ? 9.2 : percent < 100 ? 10.4 : 9, weight: isTight ? NSFont.Weight(0.12) : .semibold)
+            let style: [NSAttributedString.Key: Any] = [.font: font, .kern: isTight ? -0.55 : 0, .foregroundColor: look == .low ? ink : .black]
             let number = showsNumber ? "\(percent)" : "", numberWidth = (number as NSString).size(withAttributes: style).width
             let boltScale: CGFloat = isTight ? 0.82 : 1
             let left = x + (bodyWidth - numberWidth - (pluggedIn ? 4.3 * boltScale : 0)) / 2 - (isTight ? 0.3 : 0)
             (number as NSString).draw(
-                at: NSPoint(x: left, y: (isTight ? 10.65 : 10.6) - font.capHeight / 2 + font.descender),
+                at: NSPoint(x: left, y: (isTight ? 10.9 : 10.1) - font.capHeight / 2 + font.descender),
                 withAttributes: style)
             if pluggedIn { bolt(x: left + numberWidth + (isTight ? 0.8 : 0.1), scale: boltScale) }
             context.endTransparencyLayer()
