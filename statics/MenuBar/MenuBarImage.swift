@@ -68,7 +68,7 @@ struct MenuBarImage {
         case .speeds(let up, let down): part.labels == .text ? labelled(part, speeds(up: up, down: down)) : speeds(up: up, down: down)
         case .battery(let percent, let pluggedIn, let number, let look, let time):
             // Room for times under 10 hours, which nearly all are. Longer ones still fit, a little wider.
-            beside(battery(percent: percent, pluggedIn: pluggedIn, number: number, look: look), time.map { value($0, widest: "8:88") })
+            labelled(part, beside(battery(percent: percent, pluggedIn: pluggedIn, number: number, look: look), time.map { value($0, widest: "8:88") }))
         }
     }
 

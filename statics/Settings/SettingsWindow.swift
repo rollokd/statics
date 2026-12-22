@@ -144,28 +144,27 @@ private struct MenuBarSettings: View {
             Text("Drag to reorder. Currently \(Int(item.width)) points wide.").font(.callout).foregroundStyle(.secondary)
             List {
                 ForEach($preferences.menuBar) { $choice in
-                    HStack(spacing: 10) {
+                    HStack(spacing: 8) {
                         Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary).accessibilityHidden(true)
-                        Toggle(isOn: $choice.isOn) { Label(choice.metric.name, systemImage: choice.metric.symbol) }.toggleStyle(.checkbox)
+                        Toggle(isOn: $choice.isOn) { Label(choice.metric.name, systemImage: choice.metric.symbol) }.toggleStyle(.checkbox).fixedSize()
+                        if choice.metric == .battery {
+                            Toggle("Time", isOn: $choice.showsTime)
+                                .toggleStyle(.checkbox)
+                                .fixedSize()
+                                .disabled(!choice.isOn)
+                                .help("The time until full while charging, or until empty on battery.")
+                        }
                         Spacer()
                         Picker("\(choice.metric.name) style", selection: $choice.style) {
                             ForEach(choice.metric.menuBarStyles, id: \.self) { Text($0.name) }
                         }
                         .labelsHidden()
-                        .frame(width: 170, alignment: .trailing)
+                        .frame(width: 150, alignment: .trailing)
                         .disabled(!choice.isOn)
-                        Group {
-                            if choice.hasLabel {
-                                Picker("\(choice.metric.name) label", selection: $choice.labels) {
-                                    ForEach(MenuBarLabels.allCases, id: \.self) { Text($0.name).tag($0) }
-                                }
-                                .labelsHidden()
-                            } else {
-                                Toggle("Time", isOn: $choice.showsTime)
-                                    .toggleStyle(.checkbox)
-                                    .help("The time until full while charging, or until empty on battery.")
-                            }
+                        Picker("\(choice.metric.name) label", selection: $choice.labels) {
+                            ForEach(MenuBarLabels.allCases, id: \.self) { Text($0.name).tag($0) }
                         }
+                        .labelsHidden()
                         .frame(width: 80, alignment: .leading)
                         .disabled(!choice.isOn)
                     }

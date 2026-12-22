@@ -15,8 +15,8 @@ enum MenuBarStyle: String, Codable, Sendable {
         case .speeds: "Speeds"
         case .watts: "Watts"
         case .freeSpace: "Free space"
-        case .batteryWithNumber: "Battery with number"
-        case .batteryOnly: "Battery without number"
+        case .batteryWithNumber: "With number"
+        case .batteryOnly: "No number"
         case .temperature: "CPU temperature"
         case .fanSpeed: "Fan speed"
         }
@@ -46,9 +46,6 @@ struct MenuBarChoice: Codable, Equatable, Identifiable, Sendable {
     /// For the battery: the time until full, or until empty, beside it.
     var showsTime = false
     var id: Metric { metric }
-
-    /// The battery draws itself as a battery, so it never has a label.
-    var hasLabel: Bool { metric != .battery }
 
     static let standard: [MenuBarChoice] = [
         .init(metric: .cpu, isOn: true, style: .coreBars), .init(metric: .memory, isOn: true, style: .percentage),

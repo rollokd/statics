@@ -24,7 +24,9 @@ enum Metric: String, CaseIterable, Identifiable, Sendable, Codable {
         case .memory: "MEM"
         case .network: "NET"
         case .storage: "SSD"
-        case .battery, .sensors: ""
+        case .battery: "BAT"
+        // Sensors are labelled by what they show, in the menu bar.
+        case .sensors: ""
         }
     }
 
