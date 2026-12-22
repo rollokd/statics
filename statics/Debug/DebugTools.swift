@@ -409,14 +409,15 @@ enum DebugTools {
         var rows: [MenuBarContent] = []
         func add(_ choices: [MenuBarChoice], labels: MenuBarLabels = .text, colours: ColourSet = .spectrum, oneColour: Bool = false, charge: Double = 0.75, _ state: BatteryReading.State = .onBattery, lowPower: Bool = false) {
             sample.battery = BatteryReading(charge: charge, state: state, minutesLeft: 100)
-            rows.append(MenuBarContent(sample: sample, recent: recent, watts: 18.7, sensors: sensors, isLowPowerMode: lowPower, choices: choices, labels: labels, colours: colours, isOneColour: oneColour))
+            rows.append(MenuBarContent(sample: sample, recent: recent, watts: 18.7, sensors: sensors, isLowPowerMode: lowPower, choices: choices.map { var choice = $0; choice.labels = labels; return choice }, colours: colours, isOneColour: oneColour))
         }
         func all(_ index: Int) -> [MenuBarChoice] { MenuBarChoice.standard.map { .init(metric: $0.metric, isOn: true, style: $0.metric.menuBarStyles[min(index, $0.metric.menuBarStyles.count - 1)]) } }
         add(MenuBarChoice.standard)
         for index in 0..<3 { add(all(index)) }
         add(all(0), labels: .icons); add(all(1), labels: .none, colours: .duo); add(all(0), colours: .mono); add(all(0), oneColour: true)
         for (charge, state) in [(1, .full), (0.43, .charging), (0.2, .onBattery), (0.07, .onBattery), (1, .charging)] as [(Double, BatteryReading.State)] {
-            add([.init(metric: .battery, isOn: true, style: .batteryWithNumber), .init(metric: .battery, isOn: true, style: .batteryOnly)], charge: charge, state)
+            add([.init(metric: .battery, isOn: true, style: .batteryWithNumber), .init(metric: .battery, isOn: true, style: .batteryOnly),
+                 .init(metric: .battery, isOn: true, style: .batteryWithNumber, showsTime: true)], charge: charge, state)
         }
         for (charge, state) in [(1, .full), (0.43, .onBattery), (0.1, .onBattery)] as [(Double, BatteryReading.State)] {
             add([.init(metric: .battery, isOn: true, style: .batteryWithNumber), .init(metric: .battery, isOn: true, style: .batteryOnly)], charge: charge, state, lowPower: true)

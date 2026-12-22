@@ -149,20 +149,30 @@ private struct MenuBarSettings: View {
                             ForEach(choice.metric.menuBarStyles, id: \.self) { Text($0.name) }
                         }
                         .labelsHidden()
-                        .frame(width: 190, alignment: .trailing)
+                        .frame(width: 170, alignment: .trailing)
+                        .disabled(!choice.isOn)
+                        Group {
+                            if choice.hasLabel {
+                                Picker("\(choice.metric.name) label", selection: $choice.labels) {
+                                    ForEach(MenuBarLabels.allCases, id: \.self) { Text($0.name).tag($0) }
+                                }
+                                .labelsHidden()
+                            } else {
+                                Toggle("Time", isOn: $choice.showsTime)
+                                    .toggleStyle(.checkbox)
+                                    .help("The time until full while charging, or until empty on battery.")
+                            }
+                        }
+                        .frame(width: 80, alignment: .leading)
                         .disabled(!choice.isOn)
                     }
                     .padding(.vertical, 3)
                 }
                 .onMove { preferences.menuBar.move(fromOffsets: $0, toOffset: $1) }
             }
-            .frame(height: 262)
+            .frame(height: 300)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             Grid(alignment: .leading, verticalSpacing: 9) {
-                GridRow {
-                    Text("Labels")
-                    Picker("Labels", selection: $preferences.menuBarLabels) { ForEach(MenuBarLabels.allCases, id: \.self) { Text($0.name).tag($0) } }
-                }
                 GridRow {
                     Text("Colour")
                     Picker("Colour", selection: $preferences.menuBarOneColour) {

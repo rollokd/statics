@@ -42,7 +42,13 @@ struct MenuBarChoice: Codable, Equatable, Identifiable, Sendable {
     let metric: Metric
     var isOn: Bool
     var style: MenuBarStyle
+    var labels = MenuBarLabels.text
+    /// For the battery: the time until full, or until empty, beside it.
+    var showsTime = false
     var id: Metric { metric }
+
+    /// The battery draws itself as a battery, so it never has a label.
+    var hasLabel: Bool { metric != .battery }
 
     static let standard: [MenuBarChoice] = [
         .init(metric: .cpu, isOn: true, style: .coreBars), .init(metric: .memory, isOn: true, style: .percentage),
@@ -50,6 +56,20 @@ struct MenuBarChoice: Codable, Equatable, Identifiable, Sendable {
         .init(metric: .gpu, isOn: false, style: .percentage), .init(metric: .storage, isOn: false, style: .percentage),
         .init(metric: .sensors, isOn: false, style: .temperature),
     ]
+}
+
+extension MenuBarChoice {
+    private enum CodingKeys: CodingKey { case metric, isOn, style, labels, showsTime }
+
+    // Choices saved before labels and time were added still load.
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        metric = try values.decode(Metric.self, forKey: .metric)
+        isOn = try values.decode(Bool.self, forKey: .isOn)
+        style = try values.decode(MenuBarStyle.self, forKey: .style)
+        labels = try values.decodeIfPresent(MenuBarLabels.self, forKey: .labels) ?? .text
+        showsTime = try values.decodeIfPresent(Bool.self, forKey: .showsTime) ?? false
+    }
 }
 
 struct DropdownChoice: Codable, Equatable, Identifiable, Sendable {
@@ -60,7 +80,7 @@ struct DropdownChoice: Codable, Equatable, Identifiable, Sendable {
     static let standard = Metric.allCases.map { DropdownChoice(metric: $0, isOn: true) }
 }
 
-enum MenuBarLabels: String, CaseIterable, Sendable {
+enum MenuBarLabels: String, CaseIterable, Codable, Sendable {
     case none, icons, text
     var name: String { rawValue.capitalized }
 }
@@ -92,7 +112,6 @@ final class Preferences {
     var colours: ColourSet { didSet { store.set(colours.rawValue, forKey: "colours") } }
     var temperatureUnit: TemperatureUnit { didSet { store.set(temperatureUnit.rawValue, forKey: "temperatureUnit") } }
     var menuBar: [MenuBarChoice] { didSet { save(menuBar, "menuBar") } }
-    var menuBarLabels: MenuBarLabels { didSet { store.set(menuBarLabels.rawValue, forKey: "menuBarLabels") } }
     var menuBarOneColour: Bool { didSet { store.set(menuBarOneColour, forKey: "menuBarOneColour") } }
     var dropdown: [DropdownChoice] { didSet { save(dropdown, "dropdown") } }
     /// How much time the graphs on the cards cover. One choice for all of them.
@@ -108,12 +127,21 @@ final class Preferences {
         colours = store.string(forKey: "colours").flatMap(ColourSet.init) ?? .spectrum
         temperatureUnit = store.string(forKey: "temperatureUnit").flatMap(TemperatureUnit.init) ?? .system
         menuBar = Self.load(store, "menuBar", MenuBarChoice.standard)
-            .map { $0.metric.menuBarStyles.contains($0.style) ? $0 : .init(metric: $0.metric, isOn: $0.isOn, style: $0.metric.menuBarStyles[0]) }
-        menuBarLabels = store.string(forKey: "menuBarLabels").flatMap(MenuBarLabels.init) ?? .text
+            .map { choice in
+                var choice = choice
+                if !choice.metric.menuBarStyles.contains(choice.style) { choice.style = choice.metric.menuBarStyles[0] }
+                return choice
+            }
         menuBarOneColour = store.bool(forKey: "menuBarOneColour")
         dropdown = Self.load(store, "dropdown", DropdownChoice.standard)
         range = HistoryRange(rawValue: store.integer(forKey: "range")) ?? .hour
         hasSeenWelcome = store.bool(forKey: "hasSeenWelcome")
+        // Labels used to be one choice for the whole item. It becomes every item's choice.
+        if let labels = store.string(forKey: "menuBarLabels").flatMap(MenuBarLabels.init) {
+            menuBar = menuBar.map { var choice = $0; choice.labels = labels; return choice }
+            save(menuBar, "menuBar")
+            store.removeObject(forKey: "menuBarLabels")
+        }
     }
 
     private func save(_ value: some Encodable, _ key: String) { store.set(try? JSONEncoder().encode(value), forKey: key) }

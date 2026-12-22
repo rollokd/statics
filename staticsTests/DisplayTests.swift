@@ -45,7 +45,7 @@ struct MenuBarContentTests {
         sample.cpu = CPUReading(user: core, system: 0, cores: [.init(tier: 0, usage: core)], tiers: tiers)
         sample.memory = MemoryReading(app: memory, wired: 0, compressed: 0, total: 1000)
         sample.battery = battery
-        return MenuBarContent(sample: sample, recent: [:], choices: choices, labels: .text, colours: .spectrum, isOneColour: false)
+        return MenuBarContent(sample: sample, recent: [:], choices: choices, colours: .spectrum, isOneColour: false)
     }
 
     @Test func ignoresChangesTooSmallToSee() {
@@ -59,8 +59,8 @@ struct MenuBarContentTests {
             sample.battery = BatteryReading(charge: charge, state: .onBattery, minutesLeft: nil)
             let content = MenuBarContent(
                 sample: sample, recent: [:], isLowPowerMode: isLowPowerMode, choices: [.init(metric: .battery, isOn: true, style: .batteryOnly)],
-                labels: .none, colours: .spectrum, isOneColour: true)
-            guard case .battery(_, _, _, let look) = content.parts.first?.drawing else { return nil }
+                colours: .spectrum, isOneColour: true)
+            guard case .battery(_, _, _, let look, _) = content.parts.first?.drawing else { return nil }
             return look
         }
         #expect(look(0.5, false) == .normal)
@@ -75,7 +75,7 @@ struct MenuBarContentTests {
     }
 
     @Test func showsMissingReadingsAsDashes() {
-        let empty = MenuBarContent(sample: Sample(), recent: [:], choices: MenuBarChoice.standard, labels: .text, colours: .spectrum, isOneColour: false)
+        let empty = MenuBarContent(sample: Sample(), recent: [:], choices: MenuBarChoice.standard, colours: .spectrum, isOneColour: false)
         #expect(empty.parts.map(\.drawing) == [.text("–", widest: "88%"), .text("–", widest: "88%"), .speeds(up: "–", down: "–")])
     }
 
@@ -90,16 +90,36 @@ struct MenuBarContentTests {
         // The bolt stays once the battery is full, as Apple's does.
         for (state, expected) in [(.onBattery, false), (.charging, true), (.full, true), (.pluggedInNotCharging, true)] as [(BatteryReading.State, Bool)] {
             let drawing = content(battery: .init(charge: 1, state: state, minutesLeft: nil)).parts.last?.drawing
-            guard case .battery(_, let pluggedIn, _, _) = drawing else { Issue.record("no battery"); continue }
+            guard case .battery(_, let pluggedIn, _, _, _) = drawing else { Issue.record("no battery"); continue }
             #expect(pluggedIn == expected)
         }
+    }
+
+    @Test func showsTheBatteryTimeOnlyWhileItCounts() {
+        func time(_ state: BatteryReading.State, _ minutes: Int?, shown: Bool = true) -> String? {
+            let choice = MenuBarChoice(metric: .battery, isOn: true, style: .batteryWithNumber, showsTime: shown)
+            guard case .battery(_, _, _, _, let time) = content(battery: .init(charge: 0.5, state: state, minutesLeft: minutes), choices: [choice]).parts.first?.drawing
+            else { return "no battery" }
+            return time
+        }
+        #expect(time(.onBattery, 222) == "3:42")
+        #expect(time(.charging, 65) == "1:05")
+        #expect(time(.onBattery, nil) == "–")
+        #expect(time(.full, nil) == nil)
+        #expect(time(.pluggedInNotCharging, 30) == nil)
+        #expect(time(.onBattery, 222, shown: false) == nil)
+    }
+
+    @Test func eachItemHasItsOwnLabel() {
+        let choices = [MenuBarChoice(metric: .cpu, isOn: true, style: .percentage, labels: .icons), .init(metric: .memory, isOn: true, style: .percentage, labels: .none)]
+        #expect(content(choices: choices).parts.map(\.labels) == [.icons, .none])
     }
 
     @MainActor @Test func showsSensorsInTheMenuBar() {
         let sensors = SensorReading(
             temperatures: [.init(group: .cpu, celsius: 52.4)], fans: [.init(rpm: 0, minimum: 1350, maximum: 5349), .init(rpm: 2410, minimum: 1522, maximum: 5777)])
         func text(_ style: MenuBarStyle, _ sensors: SensorReading?) -> MenuBarContent.Drawing? {
-            MenuBarContent(sample: Sample(), recent: [:], sensors: sensors, unit: .celsius, choices: [.init(metric: .sensors, isOn: true, style: style)], labels: .text, colours: .duo, isOneColour: false).parts.first?.drawing
+            MenuBarContent(sample: Sample(), recent: [:], sensors: sensors, unit: .celsius, choices: [.init(metric: .sensors, isOn: true, style: style)], colours: .duo, isOneColour: false).parts.first?.drawing
         }
         #expect(text(.temperature, sensors) == .text("52°", widest: "188°"))
         #expect(text(.fanSpeed, sensors) == .text("2,410 rpm", widest: "8,888 rpm"))
@@ -130,7 +150,7 @@ struct MenuBarContentTests {
         for style in metric.menuBarStyles {
             for labels in MenuBarLabels.allCases {
                 for (sample, recent) in [(sample, recent), (Sample(), [:])] {
-                    let content = MenuBarContent(sample: sample, recent: recent, choices: [.init(metric: metric, isOn: true, style: style)], labels: labels, colours: .duo, isOneColour: false)
+                    let content = MenuBarContent(sample: sample, recent: recent, choices: [.init(metric: metric, isOn: true, style: style, labels: labels, showsTime: true)], colours: .duo, isOneColour: false)
                     #expect(MenuBarImage(content, dark: true).image().size.width > 4)
                 }
             }
@@ -170,6 +190,16 @@ final class PreferencesTests {
         #expect(reopened.interval == 5)
         #expect(reopened.menuBar.first == .init(metric: .memory, isOn: true, style: .ring))
         #expect(reopened.range == .sixHours)
+    }
+
+    @Test func givesTheOldLabelsChoiceToEveryItem() {
+        store.set(Data("[{\"metric\":\"cpu\",\"isOn\":true,\"style\":\"graph\"}]".utf8), forKey: "menuBar")
+        store.set("icons", forKey: "menuBarLabels")
+        let preferences = Preferences(store: store)
+        #expect(preferences.menuBar.first == .init(metric: .cpu, isOn: true, style: .graph, labels: .icons))
+        #expect(preferences.menuBar.allSatisfy { $0.labels == .icons })
+        #expect(store.string(forKey: "menuBarLabels") == nil)
+        #expect(Preferences(store: store).menuBar.allSatisfy { $0.labels == .icons })
     }
 
     @Test func repairsADamagedList() {

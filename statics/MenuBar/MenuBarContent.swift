@@ -21,7 +21,8 @@ struct MenuBarContent: Equatable {
         /// In half points.
         case level(Int)
         case speeds(up: String, down: String)
-        case battery(percent: Int, pluggedIn: Bool, number: Bool, look: BatteryLook)
+        /// `time` is until full while charging, and until empty on battery. A dash while macOS works it out.
+        case battery(percent: Int, pluggedIn: Bool, number: Bool, look: BatteryLook, time: String?)
     }
 
     /// Yellow in Low Power Mode, and otherwise red when low, as Apple's is.
@@ -32,6 +33,7 @@ struct MenuBarContent: Equatable {
     struct Part: Equatable {
         let metric: Metric
         let drawing: Drawing
+        var labels = MenuBarLabels.text
         /// The text label, read top to bottom.
         var label: String { metric == .sensors ? (isFan ? "FAN" : "SEN") : metric.shortName }
         /// The icon label.
@@ -46,24 +48,22 @@ struct MenuBarContent: Equatable {
 
     /// Empty when everything is turned off, which shows the Statics icon.
     let parts: [Part]
-    let labels: MenuBarLabels
     let colours: ColourSet
     let isOneColour: Bool
 
     /// The image can't take the menu bar's colour then.
     var hasColouredBattery: Bool {
-        parts.contains { if case .battery(_, _, _, let look) = $0.drawing { look != .normal } else { false } }
+        parts.contains { if case .battery(_, _, _, let look, _) = $0.drawing { look != .normal } else { false } }
     }
 
     init(
         sample: Sample, recent: [Metric: [GraphBar?]], watts: Double? = nil, sensors: SensorReading? = nil, unit: TemperatureUnit = .system,
-        isLowPowerMode: Bool = false, choices: [MenuBarChoice], labels: MenuBarLabels, colours: ColourSet, isOneColour: Bool
+        isLowPowerMode: Bool = false, choices: [MenuBarChoice], colours: ColourSet, isOneColour: Bool
     ) {
         parts = choices.filter(\.isOn).compactMap { choice in
             Self.drawing(choice, sample, recent[choice.metric] ?? [], watts, sensors, unit, isLowPowerMode)
-                .map { Part(metric: choice.metric, drawing: $0, isFan: choice.style == .fanSpeed) }
+                .map { Part(metric: choice.metric, drawing: $0, labels: choice.labels, isFan: choice.style == .fanSpeed) }
         }
-        self.labels = labels
         self.colours = colours
         self.isOneColour = isOneColour
     }
@@ -103,7 +103,9 @@ struct MenuBarContent: Equatable {
             return sample.battery.map { battery in
                 let percent = Int((battery.charge * 100).rounded()), pluggedIn = battery.state != .onBattery
                 let look: BatteryLook = isLowPowerMode ? .lowPowerMode : percent <= 20 && !pluggedIn ? .low : .normal
-                return .battery(percent: percent, pluggedIn: pluggedIn, number: style != .batteryOnly, look: look)
+                let counts = choice.showsTime && (battery.state == .charging || battery.state == .onBattery)
+                let time = counts ? battery.minutesLeft.map { Format.time(minutes: $0) } ?? "–" : nil
+                return .battery(percent: percent, pluggedIn: pluggedIn, number: style != .batteryOnly, look: look, time: time)
             }
         }
     }

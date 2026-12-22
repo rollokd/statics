@@ -63,8 +63,7 @@ final class MenuBarItem: NSObject {
         let hasGraph = choices.contains { $0.isOn && $0.style == .graph }
         return MenuBarContent(
             sample: live.sample, recent: hasGraph ? live.recent : [:], watts: live.gpuWatts, sensors: live.sensors, unit: preferences.temperatureUnit,
-            isLowPowerMode: live.isLowPowerMode, choices: choices,
-            labels: preferences.menuBarLabels, colours: preferences.colours, isOneColour: preferences.menuBarOneColour)
+            isLowPowerMode: live.isLowPowerMode, choices: choices, colours: preferences.colours, isOneColour: preferences.menuBarOneColour)
     }
 
     private func draw() {
