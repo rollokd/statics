@@ -65,6 +65,7 @@ private struct GeneralSettings: View {
     @Bindable var updater: Updater
     @State private var opensAtLogin = LoginItem.isOn
     @State private var loginFailed = false
+    @State private var hasPowerModeRule = PowerModeSwitch.hasRule
 
     var body: some View {
         Form {
@@ -88,6 +89,20 @@ private struct GeneralSettings: View {
                     .pickerStyle(.segmented)
                 Picker("Temperature", selection: $preferences.temperatureUnit) { ForEach(TemperatureUnit.allCases, id: \.self) { Text($0.name).tag($0) } }
             }
+            if hasPowerModeRule {
+                Section {
+                    LabeledContent("Power mode switching") {
+                        Button("Remove") {
+                            Task {
+                                try? await PowerModeSwitch.removeRule()
+                                hasPowerModeRule = PowerModeSwitch.hasRule
+                            }
+                        }
+                    }
+                } footer: {
+                    Text("Statics can switch Low Power and High Power without asking for your password. Remove this to be asked again.").foregroundStyle(.secondary)
+                }
+            }
             if Updater.isAvailable {
                 Section {
                     Toggle("Check for updates automatically", isOn: $updater.checksAutomatically)
@@ -97,7 +112,10 @@ private struct GeneralSettings: View {
         }
         .formStyle(.grouped)
         .fixedSize(horizontal: false, vertical: true)
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in opensAtLogin = LoginItem.isOn }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            opensAtLogin = LoginItem.isOn
+            hasPowerModeRule = PowerModeSwitch.hasRule
+        }
     }
 }
 

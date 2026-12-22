@@ -6,10 +6,10 @@ struct CardFocus: Equatable {
     /// What the pointer is over.
     enum Target: Equatable { case section(Metric), card, outside }
     /// What the keyboard is controlling.
-    enum Zone: Equatable { case column, graph, ranges }
+    enum Zone: Equatable { case column, graph, ranges, powerModes }
     enum Key { case up, down, left, right, enter, tab, escape }
     /// What the dropdown should do about a key.
-    enum Response: Equatable { case done, ignored, closeDropdown, moveBar(Int), moveRange(Int) }
+    enum Response: Equatable { case done, ignored, closeDropdown, moveBar(Int), moveRange(Int), movePowerMode(Int) }
 
     static let crossingDelay = 0.14
     static let closingDelay = 0.25
@@ -21,6 +21,8 @@ struct CardFocus: Equatable {
     private(set) var selected: Metric?
     private(set) var zone = Zone.column
     var cardIsOnLeft = true
+    /// The battery card has a power mode switch on a Mac that offers a choice.
+    var cardHasPowerModes = false
 
     private struct Pending: Equatable { let metric: Metric?; let time: TimeInterval }
     private var pending: Pending?
@@ -87,11 +89,14 @@ struct CardFocus: Equatable {
             if metric.hasHistory { zone = .graph }
             return .done
         case (.tab, .graph): zone = .ranges; return .done
-        case (.tab, .ranges): zone = .graph; return .done
+        case (.tab, .ranges): zone = shown == .battery && cardHasPowerModes ? .powerModes : .graph; return .done
+        case (.tab, .powerModes): zone = .graph; return .done
         case (.left, .graph): return .moveBar(-1)
         case (.right, .graph): return .moveBar(1)
         case (.left, .ranges): return .moveRange(-1)
         case (.right, .ranges): return .moveRange(1)
+        case (.left, .powerModes): return .movePowerMode(-1)
+        case (.right, .powerModes): return .movePowerMode(1)
         case (.left, .column), (.enter, _): return .ignored
         case (.escape, _):
             guard shown != nil else { return .closeDropdown }

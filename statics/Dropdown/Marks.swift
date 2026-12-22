@@ -225,3 +225,42 @@ struct BarGraph: View {
         }
     }
 }
+
+/// A row of choices in a capsule, like the graph's time periods.
+struct Segments<Value: Hashable>: View {
+    let values: [Value]
+    let chosen: Value?
+    let name: (Value) -> String
+    let spokenName: (Value) -> String
+    let choose: (Value) -> Void
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(values, id: \.self) { value in
+                Text(name(value))
+                    .font(.system(size: 11, weight: .semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 4)
+                    .foregroundStyle(value == chosen ? .primary : .secondary)
+                    .background(Color.primary.opacity(value == chosen ? 0.13 : 0), in: Capsule())
+                    .contentShape(Capsule())
+                    .onTapGesture { choose(value) }
+                    .accessibilityLabel(spokenName(value))
+                    .accessibilityAddTraits(value == chosen ? [.isButton, .isSelected] : .isButton)
+                    .accessibilityAction { choose(value) }
+            }
+        }
+        .padding(2)
+        .background(Color.primary.opacity(0.06), in: Capsule())
+    }
+}
+
+/// Shows where the keyboard is.
+struct FocusOutline: View {
+    let isShown: Bool
+    let radius: CGFloat
+
+    var body: some View {
+        if isShown { RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Color.accentColor, lineWidth: 2) }
+    }
+}
