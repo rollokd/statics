@@ -51,7 +51,7 @@ private struct Headline: View {
         HStack(alignment: .firstTextBaseline, spacing: 18) {
             switch metric {
             case .cpu:
-                BigNumber(quantity: .init(value: sample.cpu.map { Format.number($0.total) } ?? "–", unit: "%"), size: 44)
+                BigNumber(quantity: .init(value: sample.cpu.map { Format.number(model.preferences.cpuScale.shown(ofChip: $0.total)) } ?? "–", unit: "%"), size: 44)
                 if details.abilities.cpuClock { BigNumber(quantity: details.cpuClock.map(Format.clockSpeed) ?? .missing("GHz"), size: 26) }
             case .gpu:
                 BigNumber(quantity: .init(value: sample.gpu.map { Format.number($0.usage) } ?? "–", unit: "%"), size: 44)
@@ -109,7 +109,7 @@ private struct CardDetails: View {
             if let cpu = sample.cpu {
                 CoreRings(cpu: cpu, size: 13)
                 ForEach(cpu.tiers.indices, id: \.self) { tier in
-                    KeyRow(colour: palette.color(cpu.tiers[tier].role), name: cpu.tiers[tier].name + (cpu.tiers.count > 1 ? " cores" : ""), value: Format.percent(cpu.average(tier: tier)))
+                    KeyRow(colour: palette.color(cpu.tiers[tier].role), name: cpu.tiers[tier].name + (cpu.tiers.count > 1 ? " cores" : ""), value: Format.percent(tierUse(cpu, tier)))
                 }
             }
             if details.abilities.cpuTemperature { FactRow(name: "Temperature", value: details.cpuTemperature.map { Format.temperature($0, unit) }) }
@@ -153,6 +153,12 @@ private struct CardDetails: View {
             FactRow(name: "Temperature", value: details.batteryTemperature.map { Format.temperature($0, unit) })
         case .sensors: EmptyView()
         }
+    }
+
+    /// A tier's average, or its cores added up for 100% per core.
+    private func tierUse(_ cpu: CPUReading, _ tier: Int) -> Double {
+        let average = cpu.average(tier: tier)
+        return model.preferences.cpuScale == .perCore ? average * Double(cpu.cores.filter { $0.tier == tier }.count) : average
     }
 
     private var uptime: some View {
@@ -240,13 +246,13 @@ private struct AppRows: View {
                     Image(nsImage: label.icon).resizable().frame(width: 16, height: 16)
                     Text(label.name)
                     Spacer(minLength: 4)
-                    Text(Format.appUse(app.value, metric)).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                    Text(Format.appUse(app.value, metric, cpuScale: model.preferences.cpuScale)).monospacedDigit().foregroundStyle(.secondary).fixedSize()
                 }
                 .font(.system(size: 12))
                 .lineLimit(1)
                 .frame(height: 16)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(label.name), \(Format.appUse(app.value, metric))")
+                .accessibilityLabel("\(label.name), \(Format.appUse(app.value, metric, cpuScale: model.preferences.cpuScale))")
                 .accessibilityAddTraits(.isStaticText)
             }
             if apps?.isEmpty == true { Text("Nothing right now").font(.system(size: 12)).foregroundStyle(.secondary) }

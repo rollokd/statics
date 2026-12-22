@@ -97,7 +97,7 @@ private struct SectionHeader: View {
         let sample = model.sample
         switch metric {
         case .cpu:
-            let usage = sample.cpu.map { Format.percent($0.total) } ?? "–"
+            let usage = sample.cpu.map { Format.percent(model.preferences.cpuScale.shown(ofChip: $0.total)) } ?? "–"
             return model.details.cpuClock.map { usage + "  ·  " + Format.clockSpeed($0).text } ?? usage
         case .gpu: return ""
         case .memory: return sample.memory.map { "\(Format.memory($0.used)) of \(Format.wholeMemory($0.total))" } ?? "–"
@@ -114,11 +114,11 @@ private struct CPUSection: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let cpu = model.sample.cpu
+        let cpu = model.sample.cpu, scale = model.preferences.cpuScale
         LiveGraph(model: model, metric: .cpu).frame(height: 64)
         HStack(spacing: 14) {
-            KeyRow(colour: palette.color(.cpu), name: "User", value: cpu.map { Format.percent($0.user) } ?? "–")
-            KeyRow(colour: palette.color(.cpu, .second), name: "System", value: cpu.map { Format.percent($0.system) } ?? "–")
+            KeyRow(colour: palette.color(.cpu), name: "User", value: cpu.map { Format.percent(scale.shown(ofChip: $0.user)) } ?? "–")
+            KeyRow(colour: palette.color(.cpu, .second), name: "System", value: cpu.map { Format.percent(scale.shown(ofChip: $0.system)) } ?? "–")
         }
         if let cpu { CoreRings(cpu: cpu, size: 17) }
     }

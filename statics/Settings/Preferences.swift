@@ -90,6 +90,30 @@ enum ColourSet: String, CaseIterable, Sendable {
     var name: String { rawValue.capitalized }
 }
 
+/// What 100% CPU means.
+enum CPUScale: String, CaseIterable, Sendable {
+    /// Every core busy is 100%.
+    case wholeChip
+    /// Each busy core adds 100%, as in Activity Monitor.
+    case perCore
+
+    var name: String {
+        switch self {
+        case .wholeChip: "Out of 100%"
+        case .perCore: "100% per core"
+        }
+    }
+
+    static let cores = max(1, ProcessInfo.processInfo.activeProcessorCount)
+
+    /// A share of the whole chip, as shown.
+    func shown(ofChip share: Double) -> Double { self == .perCore ? share * Double(Self.cores) : share }
+    /// Cores' worth of time, as app lists count it, as shown.
+    func shown(cores: Double) -> Double { self == .perCore ? cores : cores / Double(Self.cores) }
+    /// The widest percentage there can be, to keep the menu bar steady.
+    var widest: String { self == .perCore ? String(repeating: "8", count: String(Self.cores * 100).count) + "%" : "88%" }
+}
+
 enum TemperatureUnit: String, CaseIterable, Sendable {
     case system, celsius, fahrenheit
 
@@ -111,6 +135,7 @@ final class Preferences {
     var interval: Int { didSet { store.set(interval, forKey: "interval") } }
     var colours: ColourSet { didSet { store.set(colours.rawValue, forKey: "colours") } }
     var temperatureUnit: TemperatureUnit { didSet { store.set(temperatureUnit.rawValue, forKey: "temperatureUnit") } }
+    var cpuScale: CPUScale { didSet { store.set(cpuScale.rawValue, forKey: "cpuScale") } }
     var menuBar: [MenuBarChoice] { didSet { save(menuBar, "menuBar") } }
     var menuBarOneColour: Bool { didSet { store.set(menuBarOneColour, forKey: "menuBarOneColour") } }
     var dropdown: [DropdownChoice] { didSet { save(dropdown, "dropdown") } }
@@ -126,6 +151,7 @@ final class Preferences {
         self.interval = Self.intervals.contains(interval) ? interval : 2
         colours = store.string(forKey: "colours").flatMap(ColourSet.init) ?? .spectrum
         temperatureUnit = store.string(forKey: "temperatureUnit").flatMap(TemperatureUnit.init) ?? .system
+        cpuScale = store.string(forKey: "cpuScale").flatMap(CPUScale.init) ?? .wholeChip
         menuBar = Self.load(store, "menuBar", MenuBarChoice.standard)
             .map { choice in
                 var choice = choice

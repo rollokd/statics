@@ -110,6 +110,25 @@ struct MenuBarContentTests {
         #expect(time(.onBattery, 222, shown: false) == nil)
     }
 
+    @Test func showsCPUUseOnEitherScale() {
+        let cores = Double(CPUScale.cores)
+        #expect(CPUScale.wholeChip.shown(ofChip: 0.5) == 0.5)
+        #expect(CPUScale.perCore.shown(ofChip: 0.5) == 0.5 * cores)
+        #expect(CPUScale.perCore.shown(cores: 2) == 2)
+        #expect(CPUScale.wholeChip.shown(cores: cores) == 1)
+        // App lists count time in cores, so one busy core is 100% per core.
+        #expect(Format.appUse(1, .cpu, cpuScale: .perCore) == "100%")
+        #expect(Format.appUse(cores, .cpu, cpuScale: .wholeChip) == "100%")
+        #expect(CPUScale.wholeChip.widest == "88%")
+        #expect(CPUScale.perCore.widest.count == String(CPUScale.cores * 100).count + 1)
+
+        var sample = Sample()
+        sample.cpu = CPUReading(user: 0.5, system: 0, cores: [.init(tier: 0, usage: 0.5)], tiers: tiers)
+        let choices = [MenuBarChoice(metric: .cpu, isOn: true, style: .percentage)]
+        let perCore = MenuBarContent(sample: sample, recent: [:], cpuScale: .perCore, choices: choices, colours: .duo, isOneColour: false)
+        #expect(perCore.parts.first?.drawing == .text(Format.percent(0.5 * cores), widest: CPUScale.perCore.widest))
+    }
+
     @Test func eachItemHasItsOwnLabel() {
         let choices = [MenuBarChoice(metric: .cpu, isOn: true, style: .percentage, labels: .icons), .init(metric: .memory, isOn: true, style: .percentage, labels: .none)]
         #expect(content(choices: choices).parts.map(\.labels) == [.icons, .none])
@@ -200,6 +219,12 @@ final class PreferencesTests {
         #expect(preferences.menuBar.allSatisfy { $0.labels == .icons })
         #expect(store.string(forKey: "menuBarLabels") == nil)
         #expect(Preferences(store: store).menuBar.allSatisfy { $0.labels == .icons })
+    }
+
+    @Test func remembersTheCPUScale() {
+        #expect(Preferences(store: store).cpuScale == .wholeChip)
+        Preferences(store: store).cpuScale = .perCore
+        #expect(Preferences(store: store).cpuScale == .perCore)
     }
 
     @Test func repairsADamagedList() {

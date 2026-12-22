@@ -57,11 +57,11 @@ struct MenuBarContent: Equatable {
     }
 
     init(
-        sample: Sample, recent: [Metric: [GraphBar?]], watts: Double? = nil, sensors: SensorReading? = nil, unit: TemperatureUnit = .system,
+        sample: Sample, recent: [Metric: [GraphBar?]], watts: Double? = nil, sensors: SensorReading? = nil, unit: TemperatureUnit = .system, cpuScale: CPUScale = .wholeChip,
         isLowPowerMode: Bool = false, choices: [MenuBarChoice], colours: ColourSet, isOneColour: Bool
     ) {
         parts = choices.filter(\.isOn).compactMap { choice in
-            Self.drawing(choice, sample, recent[choice.metric] ?? [], watts, sensors, unit, isLowPowerMode)
+            Self.drawing(choice, sample, recent[choice.metric] ?? [], watts, sensors, unit, cpuScale, isLowPowerMode)
                 .map { Part(metric: choice.metric, drawing: $0, labels: choice.labels, isFan: choice.style == .fanSpeed) }
         }
         self.colours = colours
@@ -70,7 +70,7 @@ struct MenuBarContent: Equatable {
 
     /// Nil only for a battery on a Mac without one. A reading that is missing for now shows a dash.
     private static func drawing(
-        _ choice: MenuBarChoice, _ sample: Sample, _ recent: [GraphBar?], _ watts: Double?, _ sensors: SensorReading?, _ unit: TemperatureUnit, _ isLowPowerMode: Bool
+        _ choice: MenuBarChoice, _ sample: Sample, _ recent: [GraphBar?], _ watts: Double?, _ sensors: SensorReading?, _ unit: TemperatureUnit, _ cpuScale: CPUScale, _ isLowPowerMode: Bool
     ) -> Drawing? {
         func percentage(_ share: Double?) -> Drawing { .text(share.map(Format.percent) ?? "–", widest: "88%") }
         let dash = Drawing.text("–", widest: "88%")
@@ -85,7 +85,7 @@ struct MenuBarContent: Equatable {
                 bar.map { Pair(up: max(2, Int(($0.second / top * 12).rounded())), down: max(2, Int(($0.first / top * 12).rounded()))) }
             }))
         case (_, .graph): return .graph(padded(recent.suffix(graphBars).map { $0.map { height($0.first + $0.second, atLeast: 2) } }))
-        case (.cpu, _): return percentage(sample.cpu?.total)
+        case (.cpu, _): return .text(sample.cpu.map { Format.percent(cpuScale.shown(ofChip: $0.total)) } ?? "–", widest: cpuScale.widest)
         case (.gpu, .watts): return .text(watts.map { "\(Int($0.rounded())) W" } ?? "–", widest: "88 W")
         case (.gpu, _): return percentage(sample.gpu?.usage)
         case (.memory, .ring): return sample.memory.map { .ring(Int(($0.usedShare * 48).rounded())) } ?? dash

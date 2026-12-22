@@ -89,6 +89,15 @@ private struct GeneralSettings: View {
                     .pickerStyle(.segmented)
                 Picker("Temperature", selection: $preferences.temperatureUnit) { ForEach(TemperatureUnit.allCases, id: \.self) { Text($0.name).tag($0) } }
             }
+            Section {
+                Picker("CPU use", selection: $preferences.cpuScale) { ForEach(CPUScale.allCases, id: \.self) { Text($0.name).tag($0) } }
+                    .pickerStyle(.segmented)
+            } footer: {
+                Text(preferences.cpuScale == .wholeChip
+                     ? "All \(CPUScale.cores) cores busy shows as 100%."
+                     : "Each busy core adds 100%, so all \(CPUScale.cores) cores busy shows as \(CPUScale.cores * 100)%, as in Activity Monitor.")
+                    .foregroundStyle(.secondary)
+            }
             if hasPowerModeRule {
                 Section {
                     LabeledContent("Power mode switching") {

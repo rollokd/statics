@@ -56,7 +56,7 @@ final class MenuBarItem: NSObject {
         // Looking at recent readings means redrawing with every update, so only do it for a graph.
         let hasGraph = choices.contains { $0.isOn && $0.style == .graph }
         return MenuBarContent(
-            sample: live.sample, recent: hasGraph ? live.recent : [:], watts: live.gpuWatts, sensors: live.sensors, unit: preferences.temperatureUnit,
+            sample: live.sample, recent: hasGraph ? live.recent : [:], watts: live.gpuWatts, sensors: live.sensors, unit: preferences.temperatureUnit, cpuScale: preferences.cpuScale,
             isLowPowerMode: live.isLowPowerMode, choices: choices, colours: preferences.colours, isOneColour: preferences.menuBarOneColour)
     }
 
@@ -68,7 +68,7 @@ final class MenuBarItem: NSObject {
         drawn = (content, dark)
         drawCount += 1
         button.image = MenuBarImage(content, dark: dark).image()
-        button.setAccessibilityLabel(Spoken.menuBar(live.sample, content.parts.map(\.metric), sensors: live.sensors, unit: preferences.temperatureUnit))
+        button.setAccessibilityLabel(Spoken.menuBar(live.sample, content.parts.map(\.metric), sensors: live.sensors, unit: preferences.temperatureUnit, cpuScale: preferences.cpuScale))
     }
 
     @objc private func clicked(_ button: NSStatusBarButton) {
