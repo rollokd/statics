@@ -33,7 +33,7 @@ struct MenuBarContent: Equatable {
         let metric: Metric
         let drawing: Drawing
         /// The text label, read top to bottom.
-        var label: String { metric == .sensors ? (isFan ? "FAN" : "TMP") : metric.shortName }
+        var label: String { metric == .sensors ? (isFan ? "FAN" : "SEN") : metric.shortName }
         /// The icon label.
         var symbol: String { metric == .sensors ? (isFan ? "fan.fill" : "thermometer.medium") : metric.symbol }
         var isFan = false
