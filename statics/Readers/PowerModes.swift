@@ -68,9 +68,10 @@ enum PowerModeSwitch {
     }
 
     static func mode(_ settings: [String: Any]) -> PowerMode {
-        if (settings["HighPowerMode"] as? Int ?? 0) != 0 { return .high }
-        if (settings["LowPowerMode"] as? Int ?? 0) != 0 { return .low }
-        return .automatic
+        // Since macOS 27, LowPowerMode holds the whole mode, as `pmset powermode` numbers it, and HighPowerMode stays 0.
+        let low = settings["LowPowerMode"] as? Int ?? 0, high = settings["HighPowerMode"] as? Int ?? 0
+        if low == PowerMode.high.rawValue || high != 0 { return .high }
+        return low == PowerMode.low.rawValue ? .low : .automatic
     }
 
     // MARK: Switching
@@ -98,28 +99,32 @@ enum PowerModeSwitch {
     /// Asks for a password the first time, then switches.
     static func set(_ mode: PowerMode, onBattery: Bool) async throws(Failure) {
         if await run(mode, onBattery: onBattery) { return }
+        // With the rule in place, asking for a password again wouldn't help.
+        guard !hasRule else { throw .failed }
         try await installRule()
         guard await run(mode, onBattery: onBattery) else { throw .failed }
     }
 
     private static func run(_ mode: PowerMode, onBattery: Bool) async -> Bool {
         // -n: fail instead of asking for a password, if the rule isn't there.
-        await Shell.run("/usr/bin/sudo", ["-n"] + command(mode, onBattery: onBattery)) != nil
+        // pmset prints nothing when it works, so only its exit status says.
+        await Shell.status("/usr/bin/sudo", ["-n"] + command(mode, onBattery: onBattery))?.status == 0
     }
 
     private static func installRule() async throws(Failure) {
         // The rule is written by root, checked by visudo, then moved into place. sudo skips names with a dot, so the draft is never read.
+        // Every tool has its full path, as the shell starts without a search path.
         let draft = "/etc/sudoers.d/.statics-draft"
         let script = """
         umask 0337; printf '%s' '\(rule(userID: getuid()))' > \(draft) && \
-        /usr/sbin/visudo -cqf \(draft) && chown root:wheel \(draft) && mv -f \(draft) \(rulePath) || { rm -f \(draft); exit 1; }
+        /usr/sbin/visudo -cqf \(draft) && /usr/sbin/chown root:wheel \(draft) && /bin/mv -f \(draft) \(rulePath) || { /bin/rm -f \(draft); exit 1; }
         """
         try await administrator(script)
     }
 
     /// Removes the rule, so switching asks for a password again.
     static func removeRule() async throws(Failure) {
-        try await administrator("rm -f \(rulePath)")
+        try await administrator("/bin/rm -f \(rulePath)")
     }
 
     static var hasRule: Bool { FileManager.default.fileExists(atPath: rulePath) }

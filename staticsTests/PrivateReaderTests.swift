@@ -112,6 +112,8 @@ struct PowerModeTests {
         #expect(PowerModeSwitch.mode(["LowPowerMode": 1, "HighPowerMode": 0]) == .low)
         #expect(PowerModeSwitch.mode(["LowPowerMode": 0, "HighPowerMode": 1]) == .high)
         #expect(PowerModeSwitch.mode([:]) == .automatic)
+        // macOS 27 keeps the whole mode in LowPowerMode.
+        #expect(PowerModeSwitch.mode(["LowPowerMode": 2, "HighPowerMode": 0]) == .high)
     }
 
     @Test func switchesOnlyTheSourceInUse() {
