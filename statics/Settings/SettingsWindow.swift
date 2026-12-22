@@ -133,12 +133,6 @@ private struct MenuBarSettings: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Preview of the menu bar item")
             Text("Drag to reorder. Currently \(Int(item.width)) points wide.").font(.callout).foregroundStyle(.secondary)
-            if item.hiddenWidth > 0 {
-                Label(
-                    "About \(Int(item.hiddenWidth)) points are hidden behind the notch. Turn something off, choose a smaller style, or make room by quitting another menu bar app.",
-                    systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
-            }
             List {
                 ForEach($preferences.menuBar) { $choice in
                     HStack(spacing: 10) {

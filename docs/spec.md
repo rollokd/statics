@@ -197,7 +197,7 @@ One window with three tabs. Changes apply straight away.
 
 ![The prototype's menu bar settings](images/customise.png)
 
-The Menu Bar tab follows this prototype, including the live preview and notch warning. In the real app, update speed moves to General and the charging switch goes away. The other two tabs use standard macOS settings controls and have no mock-up.
+The Menu Bar tab follows this prototype, including the live preview. It has no notch warning, as macOS 27 lets people expand the menu bar and move items around. In the real app, update speed moves to General and the charging switch goes away. The other two tabs use standard macOS settings controls and have no mock-up.
 
 **Ways to open settings**
 
@@ -283,7 +283,7 @@ Readers  →  Sampler  →  Live values  →  Menu bar item
 | **Sampler** | Owns the timer. Decides what to read and when, off the main thread |
 | **Live values** | The latest reading and the last 44 updates for each metric |
 | **History** | Minute averages and peaks, saving, and grouping into bars |
-| **Menu bar item** | Draws the image, skips unchanged ones, measures what the notch hides |
+| **Menu bar item** | Draws the image, skips unchanged ones |
 | **Panel presenter** | The only part that knows how macOS 26 and 27 differ when opening and closing the dropdown |
 | **Settings** | Stored in user defaults |
 

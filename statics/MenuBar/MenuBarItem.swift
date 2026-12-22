@@ -50,12 +50,6 @@ final class MenuBarItem: NSObject {
     /// In points.
     var width: CGFloat { statusItem.button?.image?.size.width ?? 0 }
 
-    /// How much of the item sits behind the notch, in points. Zero on a screen without one.
-    var hiddenWidth: CGFloat {
-        guard let window = statusItem.button?.window, let right = window.screen?.auxiliaryTopRightArea else { return 0 }
-        return max(0, min(right.minX - window.frame.minX, window.frame.width)).rounded()
-    }
-
     /// What the item shows now.
     var content: MenuBarContent {
         let choices = preferences.menuBar
