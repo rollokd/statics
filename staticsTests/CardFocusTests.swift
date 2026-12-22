@@ -114,4 +114,26 @@ struct CardFocusTests {
         #expect(focus.keyPressed(.right, sections: [.battery, .sensors]) == .done)
         #expect(focus.zone == .column)
     }
+
+    @Test func tabReachesThePowerModesOnlyOnTheBatteryCard() {
+        var focus = CardFocus()
+        focus.cardHasPowerModes = true
+        _ = focus.keyPressed(.down, sections: [.battery])
+        _ = focus.keyPressed(.right, sections: [.battery])
+        #expect(focus.zone == .graph)
+        _ = focus.keyPressed(.tab, sections: [.battery])
+        _ = focus.keyPressed(.tab, sections: [.battery])
+        #expect(focus.zone == .powerModes)
+        #expect(focus.keyPressed(.right, sections: [.battery]) == .movePowerMode(1))
+        _ = focus.keyPressed(.tab, sections: [.battery])
+        #expect(focus.zone == .graph)
+
+        var cpu = CardFocus()
+        cpu.cardHasPowerModes = true
+        _ = cpu.keyPressed(.down, sections: [.cpu])
+        _ = cpu.keyPressed(.right, sections: [.cpu])
+        _ = cpu.keyPressed(.tab, sections: [.cpu])
+        _ = cpu.keyPressed(.tab, sections: [.cpu])
+        #expect(cpu.zone == .graph)
+    }
 }

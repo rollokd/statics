@@ -26,6 +26,7 @@ actor Sampler {
 
     private var pacing = Pacing()
     private var isOpen = false
+    private var lastDetails: Details?
     /// The menu bar item shows GPU watts, which needs one detailed reading even with the dropdown closed.
     private var needsWatts = false
     private lazy var watts = IOReport()
@@ -97,6 +98,8 @@ actor Sampler {
         guard open else { return }
         await deliver(.history(history, totals))
         details.begin()
+        // Everything but the speeds is up to date at once. The speeds need time to average over.
+        await readDetails(measuresSpeeds: false)
         try? await Task.sleep(for: .milliseconds(300))
         await readDetails()
     }
@@ -164,9 +167,16 @@ actor Sampler {
         if isOpen, History.minute(of: now) != History.minute(of: lastUpdate) { await deliver(.history(history, totals)) }
     }
 
-    private func readDetails() async {
+    private func readDetails(measuresSpeeds: Bool = true) async {
         guard isOpen else { return }
-        let (details, gpuActive) = details.read(interface: network.interface)
+        var (details, gpuActive) = details.read(interface: network.interface, measuresSpeeds: measuresSpeeds)
+        if !measuresSpeeds, let last = lastDetails {
+            // The last speeds stand in until new ones are measured.
+            details.cpuClock = last.cpuClock
+            details.gpuClock = last.gpuClock
+            details.gpuWatts = last.gpuWatts
+        }
+        lastDetails = details
         // The driver sometimes reports 0% for a GPU that is fully busy.
         if let usage = sample.gpu?.usage, let gpuActive, usage < 0.03, gpuActive > 0.6 {
             sample.gpu = GPUReading(usage: gpuActive, memory: sample.gpu?.memory)

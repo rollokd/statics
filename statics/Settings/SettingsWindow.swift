@@ -65,6 +65,7 @@ private struct GeneralSettings: View {
     @Bindable var updater: Updater
     @State private var opensAtLogin = LoginItem.isOn
     @State private var loginFailed = false
+    @State private var hasPowerModeRule = PowerModeSwitch.hasRule
 
     var body: some View {
         Form {
@@ -88,6 +89,20 @@ private struct GeneralSettings: View {
                     .pickerStyle(.segmented)
                 Picker("Temperature", selection: $preferences.temperatureUnit) { ForEach(TemperatureUnit.allCases, id: \.self) { Text($0.name).tag($0) } }
             }
+            if hasPowerModeRule {
+                Section {
+                    LabeledContent("Power mode switching") {
+                        Button("Remove") {
+                            Task {
+                                try? await PowerModeSwitch.removeRule()
+                                hasPowerModeRule = PowerModeSwitch.hasRule
+                            }
+                        }
+                    }
+                } footer: {
+                    Text("Statics can switch Low Power and High Power without asking for your password. Remove this to be asked again.").foregroundStyle(.secondary)
+                }
+            }
             if Updater.isAvailable {
                 Section {
                     Toggle("Check for updates automatically", isOn: $updater.checksAutomatically)
@@ -97,7 +112,10 @@ private struct GeneralSettings: View {
         }
         .formStyle(.grouped)
         .fixedSize(horizontal: false, vertical: true)
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in opensAtLogin = LoginItem.isOn }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            opensAtLogin = LoginItem.isOn
+            hasPowerModeRule = PowerModeSwitch.hasRule
+        }
     }
 }
 
@@ -131,20 +149,30 @@ private struct MenuBarSettings: View {
                             ForEach(choice.metric.menuBarStyles, id: \.self) { Text($0.name) }
                         }
                         .labelsHidden()
-                        .frame(width: 190, alignment: .trailing)
+                        .frame(width: 170, alignment: .trailing)
+                        .disabled(!choice.isOn)
+                        Group {
+                            if choice.hasLabel {
+                                Picker("\(choice.metric.name) label", selection: $choice.labels) {
+                                    ForEach(MenuBarLabels.allCases, id: \.self) { Text($0.name).tag($0) }
+                                }
+                                .labelsHidden()
+                            } else {
+                                Toggle("Time", isOn: $choice.showsTime)
+                                    .toggleStyle(.checkbox)
+                                    .help("The time until full while charging, or until empty on battery.")
+                            }
+                        }
+                        .frame(width: 80, alignment: .leading)
                         .disabled(!choice.isOn)
                     }
                     .padding(.vertical, 3)
                 }
                 .onMove { preferences.menuBar.move(fromOffsets: $0, toOffset: $1) }
             }
-            .frame(height: 262)
+            .frame(height: 300)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             Grid(alignment: .leading, verticalSpacing: 9) {
-                GridRow {
-                    Text("Labels")
-                    Picker("Labels", selection: $preferences.menuBarLabels) { ForEach(MenuBarLabels.allCases, id: \.self) { Text($0.name).tag($0) } }
-                }
                 GridRow {
                     Text("Colour")
                     Picker("Colour", selection: $preferences.menuBarOneColour) {

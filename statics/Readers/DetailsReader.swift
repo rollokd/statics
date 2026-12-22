@@ -13,8 +13,9 @@ final class DetailsReader {
         _ = speeds?.read()
     }
 
-    func read(interface: String?) -> (details: Details, gpuActive: Double?) {
-        let speed = speeds?.read()
+    /// Speeds are averages since the last reading, so a reading straight after `begin` leaves them out.
+    func read(interface: String?, measuresSpeeds: Bool = true) -> (details: Details, gpuActive: Double?) {
+        let speed = measuresSpeeds ? speeds?.read() : nil
         var details = Details()
         details.cpuClock = speed?.cpuClock
         details.gpuClock = speed?.gpuClock
@@ -24,6 +25,7 @@ final class DetailsReader {
         details.gpuTemperature = details.sensors?.temperature(.gpu)
         details.batteryTemperature = BatteryDetailsReader.temperature()
         details.link = interface.map(Self.link)
+        details.powerModes = PowerModeSwitch.read()
         details.abilities = .init(
             cpuClock: speeds != nil, cpuTemperature: sensors?.hasCPU ?? false, gpuSpeeds: speeds != nil, gpuTemperature: sensors?.hasGPU ?? false)
         return (details, speed?.gpuActive)

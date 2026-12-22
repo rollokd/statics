@@ -7,7 +7,7 @@ final class DropdownModel {
     private(set) var sample = Sample()
     private(set) var recent: [Metric: [GraphBar?]] = [:]
     private(set) var details = Details()
-    /// False for the first moment after opening, when dashes stand in for readings that are on their way.
+    /// False until the first details arrive, when dashes stand in for readings that are on their way.
     private(set) var hasDetails = false
     private(set) var history = History()
     /// The minute the history graphs end at.
@@ -15,6 +15,9 @@ final class DropdownModel {
     private(set) var totals: DayTotals?
     private(set) var powerChange: PowerTracker.Change?
     var facts = Facts()
+    /// The mode being switched to, shown until macOS reports it.
+    private(set) var powerModeSwitching: PowerMode?
+    private(set) var powerModeProblem: PowerModeSwitch.Failure?
     /// The last list for each card, shown on going back to it until a new one arrives.
     private var appLists: [Metric: (apps: [AppUse], at: ContinuousClock.Instant)] = [:]
 
@@ -45,6 +48,28 @@ final class DropdownModel {
     }
 
     var card: Metric? { focus.shown.flatMap { sections.contains($0) ? $0 : nil } }
+
+    var isOnBattery: Bool { sample.battery?.state == .onBattery }
+
+    /// The power mode in use now, if this Mac has a choice.
+    var powerModeSource: PowerModes.Source? { details.powerModes?.source(onBattery: isOnBattery) }
+
+    // MARK: Power mode
+
+    func setPowerMode(_ mode: PowerMode) {
+        guard powerModeSwitching == nil, let source = powerModeSource, source.mode != mode else { return }
+        powerModeSwitching = mode
+        powerModeProblem = nil
+        let onBattery = isOnBattery
+        Task {
+            do throws(PowerModeSwitch.Failure) {
+                try await PowerModeSwitch.set(mode, onBattery: onBattery)
+                // Shown straight away, rather than at the next reading.
+                details.powerModes = PowerModeSwitch.read() ?? details.powerModes
+            } catch { powerModeProblem = error }
+            powerModeSwitching = nil
+        }
+    }
 
     // MARK: Readings
 
@@ -90,8 +115,8 @@ final class DropdownModel {
         isOpen = false
         timer?.cancel()
         change(animated: false) { $0 = CardFocus() }
-        details = Details()
-        hasDetails = false
+        // The last details stay, so the dropdown opens with them while new ones are read.
+        powerModeProblem = nil
     }
 
     // MARK: Pointer and keys
@@ -109,7 +134,10 @@ final class DropdownModel {
     func keyPressed(_ key: CardFocus.Key) -> Bool {
         var response = CardFocus.Response.ignored
         let zone = focus.zone
-        change { response = $0.keyPressed(key, sections: sections) }
+        change {
+            $0.cardHasPowerModes = powerModeSource != nil
+            response = $0.keyPressed(key, sections: sections)
+        }
         if focus.zone == .graph, zone != .graph { bar = preferences.range.barCount - 1 }
         if focus.zone != .graph, zone == .graph { bar = nil }
         switch response {
@@ -120,6 +148,11 @@ final class DropdownModel {
         case .moveRange(let step):
             move(step, from: HistoryRange.allCases.firstIndex(of: preferences.range), count: HistoryRange.allCases.count) {
                 preferences.range = HistoryRange.allCases[$0]
+            }
+        case .movePowerMode(let step):
+            guard let source = powerModeSource else { break }
+            move(step, from: source.choices.firstIndex(of: powerModeSwitching ?? source.mode), count: source.choices.count) {
+                setPowerMode(source.choices[$0])
             }
         }
         return true

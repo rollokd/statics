@@ -105,3 +105,34 @@ struct StorageTests {
         #expect(VolumeReader.container(of: "/dev/disk12s2") == "/dev/disk12")
     }
 }
+
+struct PowerModeTests {
+    @Test func readsTheModeFromPowerSettings() {
+        #expect(PowerModeSwitch.mode(["LowPowerMode": 0, "HighPowerMode": 0]) == .automatic)
+        #expect(PowerModeSwitch.mode(["LowPowerMode": 1, "HighPowerMode": 0]) == .low)
+        #expect(PowerModeSwitch.mode(["LowPowerMode": 0, "HighPowerMode": 1]) == .high)
+        #expect(PowerModeSwitch.mode([:]) == .automatic)
+        // macOS 27 keeps the whole mode in LowPowerMode.
+        #expect(PowerModeSwitch.mode(["LowPowerMode": 2, "HighPowerMode": 0]) == .high)
+    }
+
+    @Test func switchesOnlyTheSourceInUse() {
+        #expect(PowerModeSwitch.command(.low, onBattery: true) == ["/usr/bin/pmset", "-b", "powermode", "1"])
+        #expect(PowerModeSwitch.command(.high, onBattery: false) == ["/usr/bin/pmset", "-c", "powermode", "2"])
+    }
+
+    @Test func theRuleAllowsOnlyTheSwitchingCommands() {
+        let rule = PowerModeSwitch.rule(userID: 501)
+        let line = rule.split(separator: "\n").first { $0.hasPrefix("#501 ") }
+        #expect(line?.hasPrefix("#501 ALL=(root) NOPASSWD: /usr/bin/pmset -b powermode 0, ") == true)
+        #expect(line?.components(separatedBy: ", ").count == 6)
+        #expect(!rule.contains("'"))
+    }
+
+    @Test func readsThisMac() {
+        // Every Mac has power settings. Whether it offers a choice depends on the model.
+        if let modes = PowerModeSwitch.read() {
+            #expect([modes.battery, modes.charger].compactMap { $0 }.allSatisfy { $0.choices.contains(.automatic) && $0.choices.contains($0.mode) })
+        }
+    }
+}

@@ -22,6 +22,10 @@ struct Card: View {
                     VStack(spacing: 7) { CardDetails(model: model, metric: metric) }.frame(maxWidth: .infinity)
                     AppRows(model: model, metric: metric).frame(maxWidth: .infinity)
                 }
+                if metric == .battery, model.powerModeSource != nil {
+                    Divider().opacity(0.5)
+                    PowerModeRow(model: model)
+                }
             } else {
                 Divider().opacity(0.5)
                 SensorRows(sensors: model.details.sensors, unit: model.preferences.temperatureUnit)
@@ -267,5 +271,36 @@ private enum AppLabels {
         }
         known[app.id] = label
         return label
+    }
+}
+
+/// Switches the power mode for whatever the Mac is running on now.
+private struct PowerModeRow: View {
+    let model: DropdownModel
+
+    var body: some View {
+        if let source = model.powerModeSource {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Power mode").font(.system(size: 11)).foregroundStyle(.secondary)
+                    Text(status).font(.system(size: 10)).foregroundStyle(.tertiary)
+                }
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: 0)
+                Segments(values: source.choices, chosen: model.powerModeSwitching ?? source.mode, name: \.name, spokenName: \.spokenName) { model.setPowerMode($0) }
+                    .frame(width: 190)
+                    .opacity(model.powerModeSwitching == nil ? 1 : 0.6)
+                    .overlay(FocusOutline(isShown: model.focus.zone == .powerModes, radius: 13).padding(-2))
+                    .help("macOS keeps one power mode for battery and one for the charger. This changes the one in use.")
+            }
+        }
+    }
+
+    private var status: String {
+        switch model.powerModeProblem {
+        case .cancelled: "Not changed"
+        case .failed: "Couldn't change it"
+        case nil: model.powerModeSwitching != nil ? "Changing…" : model.isOnBattery ? "On battery" : "On charger"
+        }
     }
 }

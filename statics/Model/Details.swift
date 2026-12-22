@@ -13,6 +13,8 @@ struct Details: Sendable, Equatable {
     var batteryTemperature: Double?
     var link: NetworkLink?
     var sensors: SensorReading?
+    /// Nil on a Mac with only Automatic.
+    var powerModes: PowerModes?
     /// What this Mac can report at all. Anything else is hidden instead of showing a dash.
     var abilities = Abilities()
 

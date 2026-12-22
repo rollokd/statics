@@ -65,15 +65,24 @@ struct MenuBarImage {
         case .ring(let share): labelled(part, ring(part.metric, Double(share) / 48))
         case .level(let height): labelled(part, level(part.metric, height))
         // The arrows already say what this is, so it needs no icon.
-        case .speeds(let up, let down): content.labels == .text ? labelled(part, speeds(up: up, down: down)) : speeds(up: up, down: down)
-        case .battery(let percent, let pluggedIn, let number, let look): battery(percent: percent, pluggedIn: pluggedIn, number: number, look: look)
+        case .speeds(let up, let down): part.labels == .text ? labelled(part, speeds(up: up, down: down)) : speeds(up: up, down: down)
+        case .battery(let percent, let pluggedIn, let number, let look, let time):
+            beside(battery(percent: percent, pluggedIn: pluggedIn, number: number, look: look), time.map { value($0, widest: "88:88") })
         }
     }
 
     // MARK: Parts
 
+    private func beside(_ first: Piece, _ second: Piece?) -> Piece {
+        guard let second else { return first }
+        return Piece(width: first.width + 4 + second.width) { x in
+            first.draw(x)
+            second.draw(x + first.width + 4)
+        }
+    }
+
     private func labelled(_ part: MenuBarContent.Part, _ piece: Piece) -> Piece {
-        switch content.labels {
+        switch part.labels {
         case .none: return piece
         case .icons:
             let icon = symbol(part.symbol, size: 12)

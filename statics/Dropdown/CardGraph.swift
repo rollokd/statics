@@ -16,7 +16,7 @@ struct CardGraph: View {
                 showsPeaks: metric != .battery, highlighted: bar, showsCharging: metric == .battery)
                 .frame(height: metric == .battery ? 102 : 92)
                 .overlay(alignment: .leading) { recordingSince(graph) }
-                .overlay(outline(model.focus.zone == .graph, radius: 6).padding(-4))
+                .overlay(FocusOutline(isShown: model.focus.zone == .graph, radius: 6).padding(-4))
                 .contentShape(Rectangle())
                 .modifier(BarHover(model: model, count: graph.bars.count))
                 .accessibilityRepresentation {
@@ -40,12 +40,8 @@ struct CardGraph: View {
             .accessibilityHidden(true)
             legend(graph, bar).frame(height: 15).accessibilityHidden(true)
             RangePicker(model: model)
-                .overlay(outline(model.focus.zone == .ranges, radius: 13).padding(-2))
+                .overlay(FocusOutline(isShown: model.focus.zone == .ranges, radius: 13).padding(-2))
         }
-    }
-
-    @ViewBuilder private func outline(_ isShown: Bool, radius: CGFloat) -> some View {
-        if isShown { RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Color.accentColor, lineWidth: 2) }
     }
 
     /// Fills the empty part of a new graph, if it is wide enough for the words.
@@ -140,23 +136,6 @@ private struct RangePicker: View {
     let model: DropdownModel
 
     var body: some View {
-        let chosen = model.preferences.range
-        HStack(spacing: 2) {
-            ForEach(HistoryRange.allCases, id: \.self) { range in
-                Text(range.name)
-                    .font(.system(size: 11, weight: .semibold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
-                    .foregroundStyle(range == chosen ? .primary : .secondary)
-                    .background(Color.primary.opacity(range == chosen ? 0.13 : 0), in: Capsule())
-                    .contentShape(Capsule())
-                    .onTapGesture { model.preferences.range = range }
-                    .accessibilityLabel(range.spokenName)
-                    .accessibilityAddTraits(range == chosen ? [.isButton, .isSelected] : .isButton)
-                    .accessibilityAction { model.preferences.range = range }
-            }
-        }
-        .padding(2)
-        .background(Color.primary.opacity(0.06), in: Capsule())
+        Segments(values: HistoryRange.allCases, chosen: model.preferences.range, name: \.name, spokenName: \.spokenName) { model.preferences.range = $0 }
     }
 }
