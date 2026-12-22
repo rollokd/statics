@@ -1,6 +1,6 @@
-/// The six things Statics measures, in their default order in the dropdown.
+/// The seven things Statics measures, in their default order in the dropdown.
 enum Metric: String, CaseIterable, Identifiable, Sendable, Codable {
-    case cpu, gpu, memory, network, storage, battery
+    case cpu, gpu, memory, network, storage, battery, sensors
 
     var id: Self { self }
 
@@ -12,10 +12,11 @@ enum Metric: String, CaseIterable, Identifiable, Sendable, Codable {
         case .network: "Network"
         case .storage: "Storage"
         case .battery: "Battery"
+        case .sensors: "Sensors"
         }
     }
 
-    /// The label in the menu bar. The battery never has one.
+    /// The label in the menu bar. The battery never has one, and sensors are labelled by what they show.
     var shortName: String {
         switch self {
         case .cpu: "CPU"
@@ -23,7 +24,7 @@ enum Metric: String, CaseIterable, Identifiable, Sendable, Codable {
         case .memory: "MEM"
         case .network: "NET"
         case .storage: "SSD"
-        case .battery: ""
+        case .battery, .sensors: ""
         }
     }
 
@@ -35,6 +36,10 @@ enum Metric: String, CaseIterable, Identifiable, Sendable, Codable {
         case .network: "arrow.up.arrow.down"
         case .storage: "internaldrive"
         case .battery: "battery.75percent"
+        case .sensors: "thermometer.medium"
         }
     }
+
+    /// Sensors have no history, so their card has no graph.
+    var hasHistory: Bool { self != .sensors }
 }

@@ -105,4 +105,13 @@ struct CardFocusTests {
         #expect(focus.shown == nil)
         #expect(focus.keyPressed(.escape, sections: sections) == .closeDropdown)
     }
+
+    @Test func aCardWithoutAGraphKeepsTheKeysInTheColumn() {
+        var focus = CardFocus()
+        _ = focus.keyPressed(.down, sections: [.battery, .sensors])
+        _ = focus.keyPressed(.down, sections: [.battery, .sensors])
+        #expect(focus.shown == .sensors)
+        #expect(focus.keyPressed(.right, sections: [.battery, .sensors]) == .done)
+        #expect(focus.zone == .column)
+    }
 }

@@ -1,16 +1,18 @@
 import Foundation
 import IOKit
 
-/// Temperatures from the Mac's system controller. Apple publishes no list of sensors, so they are found by name.
+/// Temperatures, fans and power from the Mac's system controller. Apple publishes no list of sensors, so they are found by name.
 final class SMC {
     private let connection: io_connect_t
-    private let cpuKeys: [UInt32]
-    private let gpuKeys: [UInt32]
+    /// The keys for each named group of temperatures, in the order they are shown.
+    private let groups: [(group: SensorReading.Group, keys: [UInt32])]
+    private let fanCount: Int
+    private let floats: Set<UInt32>
 
-    var hasCPU: Bool { !cpuKeys.isEmpty }
-    var hasGPU: Bool { !gpuKeys.isEmpty }
+    var hasCPU: Bool { !keys(.cpu).isEmpty }
+    var hasGPU: Bool { !keys(.gpu).isEmpty }
 
-    /// Looks through every sensor once, which takes around a tenth of a second.
+    /// Looks through every sensor once, which takes under a tenth of a second.
     init?() {
         let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSMC"))
         guard service != 0 else { return nil }
@@ -18,26 +20,47 @@ final class SMC {
         var connection: io_connect_t = 0
         guard IOServiceOpen(service, mach_task_self_, 0, &connection) == KERN_SUCCESS else { return nil }
         self.connection = connection
-        var cpu: [UInt32] = [], gpu: [UInt32] = []
+        var found: [SensorReading.Group: [UInt32]] = [:], floats: Set<UInt32> = []
         let count = Self.call(connection, key: Self.code("#KEY"), size: 4, command: .read).map { $0.loadBigEndian(at: 48) } ?? 0
         for index in 0..<min(count, 10_000) {
-            guard let key = Self.call(connection, index: index, command: .keyAtIndex)?.load(at: 0) else { continue }
-            let group = key >> 16
-            guard [Self.prefix("Tp"), Self.prefix("Te"), Self.prefix("Tg")].contains(group),
+            guard let key = Self.call(connection, index: index, command: .keyAtIndex)?.load(at: 0),
                   let info = Self.call(connection, key: key, command: .info),
                   info.load(at: 28) == 4, info.load(at: 32) == Self.code("flt ") else { continue }
-            if group == Self.prefix("Tg") { gpu.append(key) } else { cpu.append(key) }
+            floats.insert(key)
+            if let group = SensorReading.Group(key: Self.name(key)) { found[group, default: []].append(key) }
         }
-        cpuKeys = cpu
-        gpuKeys = gpu
+        groups = SensorReading.Group.allCases.compactMap { group in found[group].map { (group, $0) } }
+        self.floats = floats
+        // A one-byte count. Macs without fans have none, or report zero.
+        fanCount = Int(Self.call(connection, key: Self.code("FNum"), size: 1, command: .read)?.bytes[48] ?? 0)
     }
 
     deinit { IOServiceClose(connection) }
 
     /// Average over the sensors that are reporting, in °C. Nil while none are.
-    func cpuTemperature() -> Double? { average(cpuKeys) }
+    func cpuTemperature() -> Double? { average(keys(.cpu)) }
     /// The GPU's sensors stop reporting while it is idle.
-    func gpuTemperature() -> Double? { average(gpuKeys) }
+    func gpuTemperature() -> Double? { average(keys(.gpu)) }
+
+    func read() -> SensorReading {
+        var reading = SensorReading()
+        reading.temperatures = groups.compactMap { group in average(group.keys).map { .init(group: group.group, celsius: $0) } }
+        reading.fans = (0..<fanCount).compactMap { index in
+            guard let speed = float("F\(index)Ac") else { return nil }
+            return .init(rpm: Double(speed), minimum: float("F\(index)Mn").map(Double.init), maximum: float("F\(index)Mx").map(Double.init))
+        }
+        reading.macWatts = float("PSTR").map(Double.init).flatMap { $0 > 0 ? $0 : nil }
+        reading.chargerWatts = float("PDTR").map(Double.init)
+        return reading
+    }
+
+    private func keys(_ group: SensorReading.Group) -> [UInt32] { groups.first { $0.group == group }?.keys ?? [] }
+
+    private func float(_ name: String) -> Float? {
+        let key = Self.code(name)
+        guard floats.contains(key) else { return nil }
+        return Self.call(connection, key: key, size: 4, command: .read).map { Float(bitPattern: $0.load(at: 48)) }.flatMap { $0.isFinite ? $0 : nil }
+    }
 
     private func average(_ keys: [UInt32]) -> Double? {
         Self.average(keys.compactMap { Self.call(connection, key: $0, size: 4, command: .read)?.load(at: 48) }.map { Float(bitPattern: $0) })
@@ -73,5 +96,5 @@ final class SMC {
     }
 
     private static func code(_ text: String) -> UInt32 { text.utf8.reduce(0) { $0 << 8 | UInt32($1) } }
-    private static func prefix(_ text: String) -> UInt32 { code(text) }
+    private static func name(_ key: UInt32) -> String { String(decoding: [24, 16, 8, 0].map { UInt8(truncatingIfNeeded: key >> $0) }, as: UTF8.self) }
 }

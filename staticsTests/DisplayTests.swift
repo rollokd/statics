@@ -95,6 +95,31 @@ struct MenuBarContentTests {
         }
     }
 
+    @MainActor @Test func showsSensorsInTheMenuBar() {
+        let sensors = SensorReading(
+            temperatures: [.init(group: .cpu, celsius: 52.4)], fans: [.init(rpm: 0, minimum: 1350, maximum: 5349), .init(rpm: 2410, minimum: 1522, maximum: 5777)])
+        func text(_ style: MenuBarStyle, _ sensors: SensorReading?) -> MenuBarContent.Drawing? {
+            MenuBarContent(sample: Sample(), recent: [:], sensors: sensors, unit: .celsius, choices: [.init(metric: .sensors, isOn: true, style: style)], labels: .text, colours: .duo, isOneColour: false).parts.first?.drawing
+        }
+        #expect(text(.temperature, sensors) == .text("52°", widest: "188°"))
+        #expect(text(.fanSpeed, sensors) == .text("2,410 rpm", widest: "8,888 rpm"))
+        #expect(text(.fanSpeed, SensorReading()) == .text("–", widest: "8,888 rpm"))
+        #expect(text(.temperature, nil) == .text("–", widest: "188°"))
+    }
+
+    @Test func namesSensorGroups() {
+        #expect(SensorReading.Group(key: "Tp1A") == .cpu)
+        #expect(SensorReading.Group(key: "Te05") == .cpu)
+        #expect(SensorReading.Group(key: "Tg0W") == .gpu)
+        #expect(SensorReading.Group(key: "TH0x") == .ssd)
+        #expect(SensorReading.Group(key: "TB1T") == .battery)
+        #expect(SensorReading.Group(key: "TW0P") == .wifi)
+        #expect(SensorReading.Group(key: "TaLP") == nil)
+        #expect(SensorReading.Group(key: "TBXX") == nil)
+        #expect(Format.fan(0) == "Off")
+        #expect(Format.fan(2410.4) == "2,410 rpm")
+    }
+
     /// Every style can be drawn with and without readings.
     @MainActor @Test(arguments: Metric.allCases) func drawsEveryStyle(metric: Metric) {
         var sample = Sample()
@@ -150,7 +175,7 @@ final class PreferencesTests {
     @Test func repairsADamagedList() {
         store.set(Data("[{\"metric\":\"gpu\",\"isOn\":true,\"style\":\"speeds\"}]".utf8), forKey: "menuBar")
         let preferences = Preferences(store: store)
-        #expect(preferences.menuBar.count == 6)
+        #expect(preferences.menuBar.count == Metric.allCases.count)
         #expect(preferences.menuBar.first == .init(metric: .gpu, isOn: true, style: .percentage))
     }
 }

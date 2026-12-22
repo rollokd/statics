@@ -19,8 +19,9 @@ final class DetailsReader {
         details.cpuClock = speed?.cpuClock
         details.gpuClock = speed?.gpuClock
         details.gpuWatts = speed?.gpuWatts
-        details.cpuTemperature = sensors?.cpuTemperature()
-        details.gpuTemperature = sensors?.gpuTemperature()
+        details.sensors = sensors?.read()
+        details.cpuTemperature = details.sensors?.temperature(.cpu)
+        details.gpuTemperature = details.sensors?.temperature(.gpu)
         details.batteryTemperature = BatteryDetailsReader.temperature()
         details.link = interface.map(Self.link)
         details.abilities = .init(

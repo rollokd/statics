@@ -3,7 +3,7 @@ import Observation
 
 /// How one metric looks in the menu bar.
 enum MenuBarStyle: String, Codable, Sendable {
-    case coreBars, graph, percentage, ring, bar, speeds, watts, freeSpace, batteryWithNumber, batteryOnly
+    case coreBars, graph, percentage, ring, bar, speeds, watts, freeSpace, batteryWithNumber, batteryOnly, temperature, fanSpeed
 
     var name: String {
         switch self {
@@ -17,6 +17,8 @@ enum MenuBarStyle: String, Codable, Sendable {
         case .freeSpace: "Free space"
         case .batteryWithNumber: "Battery with number"
         case .batteryOnly: "Battery without number"
+        case .temperature: "CPU temperature"
+        case .fanSpeed: "Fan speed"
         }
     }
 }
@@ -31,6 +33,7 @@ extension Metric {
         case .network: [.speeds, .graph]
         case .storage: [.percentage, .freeSpace, .bar]
         case .battery: [.batteryWithNumber, .batteryOnly]
+        case .sensors: [.temperature, .fanSpeed]
         }
     }
 }
@@ -45,6 +48,7 @@ struct MenuBarChoice: Codable, Equatable, Identifiable, Sendable {
         .init(metric: .cpu, isOn: true, style: .coreBars), .init(metric: .memory, isOn: true, style: .percentage),
         .init(metric: .network, isOn: true, style: .speeds), .init(metric: .battery, isOn: true, style: .batteryWithNumber),
         .init(metric: .gpu, isOn: false, style: .percentage), .init(metric: .storage, isOn: false, style: .percentage),
+        .init(metric: .sensors, isOn: false, style: .temperature),
     ]
 }
 

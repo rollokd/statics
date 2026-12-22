@@ -27,6 +27,7 @@ final class SamplingController {
                 power.update(sample.battery)
                 if dropdown.isOpen { dropdown.show(live, power: power.change) }
             case .gpuWatts(let watts): if live.gpuWatts != watts { live.gpuWatts = watts }
+            case .sensors(let sensors): if live.sensors != sensors { live.sensors = sensors }
             case .details(let details): if dropdown.isOpen { dropdown.show(details) }
             case .history(let history, let totals): if dropdown.isOpen { dropdown.show(history, totals) }
             }
@@ -58,6 +59,7 @@ final class SamplingController {
     func setInterval(_ seconds: Int) { update { $0.chosen = seconds } }
 
     func setNeedsWatts(_ needed: Bool) { Task { [sampler] in await sampler.setNeedsWatts(needed) } }
+    func setNeedsSensors(_ needed: Bool) { Task { [sampler] in await sampler.setNeedsSensors(needed) } }
 
     func setOpen(_ open: Bool) {
         if open {

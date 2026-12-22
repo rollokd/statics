@@ -85,6 +85,7 @@ struct CardGraph: View {
         case .cpu: return ["User " + Format.percent(bar.first), "System " + Format.percent(bar.second), "Peak " + Format.percent(bar.firstPeak)]
         case .gpu, .memory: return ["Average " + Format.percent(bar.first), "Peak " + Format.percent(bar.firstPeak)]
         case .battery: return [Format.percent(bar.first), bar.isPluggedIn ? "On charger" : "On battery"]
+        case .sensors: return []
         case .network, .storage:
             let marks = metric == .network ? ("↓", "↑") : ("R", "W")
             return ["\(marks.0) \(Format.speed(bar.first).text), peak \(Format.speed(bar.firstPeak).text)", "\(marks.1) \(Format.speed(bar.second).text), peak \(Format.speed(bar.secondPeak).text)"]
@@ -115,6 +116,7 @@ extension Metric {
         case .network: ("Download", "Upload")
         case .storage: ("Read", "Write")
         case .battery: ("Charge", nil)
+        case .sensors: ("", nil)
         }
     }
 }

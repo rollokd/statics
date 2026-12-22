@@ -17,7 +17,8 @@ actor AppLists {
     func watch(_ metric: Metric?, every seconds: Int) {
         loop?.cancel()
         loop = nil
-        guard let metric else { return }
+        // Sensors have no app list.
+        guard let metric, metric != .sensors else { return }
         loop = Task(priority: .utility) { [weak self] in
             // Reading can mean running one of Apple's tools, so don't start for a card the pointer only passes.
             var delay = await Duration.seconds(self?.delayBeforeReading(metric) ?? 0)
@@ -79,6 +80,8 @@ actor AppLists {
             totals = Self.keyed(ProcessUsage.all().mapValues { Double($0.diskBytes) })
         case .battery:
             totals = Self.keyed(ProcessUsage.all().mapValues(\.joules))
+        case .sensors:
+            totals = [:]
         }
         return Count(time: Self.now, totals: totals)
     }
@@ -151,6 +154,7 @@ private extension Metric {
         case .network, .storage: 500
         case .memory: 1_048_576
         case .battery: 0.005
+        case .sensors: 1
         }
     }
 }

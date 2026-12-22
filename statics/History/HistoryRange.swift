@@ -29,7 +29,7 @@ struct GraphBar: Equatable, Sendable {
 }
 
 extension Metric {
-    /// Which recorded values this metric's graph shows.
+    /// Which recorded values this metric's graph shows. Sensors have none, and show no graph.
     var lanes: (first: Lane, second: Lane?) {
         switch self {
         case .cpu: (.cpuUser, .cpuSystem)
@@ -37,7 +37,7 @@ extension Metric {
         case .memory: (.memory, nil)
         case .network: (.download, .upload)
         case .storage: (.read, .write)
-        case .battery: (.charge, nil)
+        case .battery, .sensors: (.charge, nil)
         }
     }
 }

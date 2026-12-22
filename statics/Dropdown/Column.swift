@@ -55,6 +55,7 @@ private struct Section: View {
             case .network: NetworkSection(model: model)
             case .storage: StorageSection(model: model)
             case .battery: BatterySection(model: model)
+            case .sensors: SensorsSection(model: model)
             }
         }
         .padding(Layout.sectionPadding)
@@ -103,6 +104,7 @@ private struct SectionHeader: View {
         case .network: return sample.network?.connection.name ?? "–"
         case .storage: return sample.volumes.first.map { Format.space($0.free).text + " free" } ?? "–"
         case .battery: return sample.battery.map(Format.batteryState) ?? "–"
+        case .sensors: return model.details.sensors?.macWatts.map { "Mac " + Format.watts($0) + " W" } ?? ""
         }
     }
 }
@@ -148,25 +150,61 @@ private struct GPUSection: View {
     private static let fullWatts = 40.0
     private static let fullClock = 1.6
 
-    private func gauge(_ share: Double?, _ value: String?, _ name: String) -> some View { Gauge(share: share, value: value, name: name) }
+    private func gauge(_ share: Double?, _ value: String?, _ name: String) -> some View { Gauge(share: share, value: value, name: name, metric: .gpu) }
+}
 
-    private struct Gauge: View {
-        let share: Double?
-        let value: String?
-        let name: String
-        @Environment(\.palette) private var palette
+/// A small ring with a value and a name inside.
+private struct Gauge: View {
+    let share: Double?
+    let value: String?
+    let name: String
+    let metric: Metric
+    @Environment(\.palette) private var palette
 
-        var body: some View {
-            Ring(parts: share.map { [(min(1, max(0, $0)), palette.color(.gpu))] } ?? [], width: 5)
-                .overlay {
-                    VStack(spacing: 0) {
-                        Text(value ?? "–").font(.system(size: 12.5, weight: .semibold, design: .rounded)).monospacedDigit()
-                        Text(name).font(.system(size: 7.5, weight: .semibold)).foregroundStyle(.secondary)
-                    }
+    var body: some View {
+        Ring(parts: share.map { [(min(1, max(0, $0)), palette.color(metric))] } ?? [], width: 5)
+            .overlay {
+                VStack(spacing: 0) {
+                    Text(value ?? "–").font(.system(size: 12.5, weight: .semibold, design: .rounded)).monospacedDigit()
+                    Text(name).font(.system(size: 7.5, weight: .semibold)).foregroundStyle(.secondary)
                 }
-                .frame(width: 54, height: 54)
+            }
+            .frame(width: 54, height: 54)
+    }
+}
+
+/// Temperatures, fans and the Mac's power, as rings like the GPU's.
+private struct SensorsSection: View {
+    let model: DropdownModel
+
+    var body: some View {
+        let sensors = model.details.sensors, unit = model.preferences.temperatureUnit
+        HStack {
+            ForEach(Array(gauges(sensors, unit).enumerated()), id: \.offset) { index, gauge in
+                if index > 0 { Spacer() }
+                Gauge(share: gauge.share, value: gauge.value, name: gauge.name, metric: .sensors)
+            }
         }
     }
+
+    /// CPU and GPU temperature, each fan, then power, up to four. Dashes until the first reading.
+    private func gauges(_ sensors: SensorReading?, _ unit: TemperatureUnit) -> [(share: Double?, value: String?, name: String)] {
+        guard let sensors else { return [(nil, nil, "CPU"), (nil, nil, "GPU"), (nil, nil, "FAN"), (nil, nil, "WATTS")] }
+        var gauges: [(share: Double?, value: String?, name: String)] = []
+        for group in [SensorReading.Group.cpu, .gpu] where sensors.temperatures.contains(where: { $0.group == group }) || group == .cpu {
+            let celsius = sensors.temperature(group)
+            gauges.append((celsius.map { ($0 - 20) / 80 }, celsius.map { Format.temperature($0, unit) }, group.rawValue))
+        }
+        for (index, fan) in sensors.fans.enumerated() {
+            let share = fan.maximum.map { fan.rpm / $0 }
+            gauges.append((share, fan.rpm < 1 ? "Off" : String(format: "%.1fk", fan.rpm / 1000), sensors.fans.count > 1 ? "FAN \(index + 1)" : "FAN"))
+        }
+        if let watts = sensors.macWatts { gauges.append((watts / Self.fullWatts, Format.watts(watts), "WATTS")) }
+        return Array(gauges.prefix(4))
+    }
+
+    /// What fills the power ring. Larger chips can go past it.
+    private static let fullWatts = 60.0
 }
 
 private struct MemorySection: View {
@@ -295,7 +333,7 @@ extension Metric {
         switch self {
         case .cpu: .stacked
         case .network, .storage: .mirrored
-        case .gpu, .memory, .battery: .single
+        case .gpu, .memory, .battery, .sensors: .single
         }
     }
 }

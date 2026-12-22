@@ -22,6 +22,8 @@ final class LiveReadings {
     private(set) var recent: [Metric: [GraphBar?]] = [:]
     /// Only read while the menu bar item shows it, or the dropdown is open.
     var gpuWatts: Double?
+    /// Only read while the menu bar item shows a sensor.
+    var sensors: SensorReading?
     var isLowPowerMode = false
 
     /// - Parameter isUpdate: false for a change between updates, such as plugging in a charger, which isn't added to the graphs.
@@ -29,7 +31,7 @@ final class LiveReadings {
         if self.sample != sample { self.sample = sample }
         guard isUpdate else { return }
         var recent = recent
-        for metric in Metric.allCases where metric != .battery {
+        for metric in Metric.allCases where metric != .battery && metric != .sensors {
             recent[metric] = (recent[metric, default: []] + [metric.bar(sample)]).suffix(Self.count)
         }
         self.recent = recent
@@ -46,6 +48,7 @@ extension Metric {
         case .network: sample.network?.speed.map { GraphBar(first: $0.down, second: $0.up) }
         case .storage: sample.storage.map { GraphBar(first: $0.read, second: $0.write) }
         case .battery: sample.battery.map { GraphBar(first: $0.charge) }
+        case .sensors: nil
         }
     }
 }

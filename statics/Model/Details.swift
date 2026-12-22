@@ -12,6 +12,7 @@ struct Details: Sendable, Equatable {
     var gpuWatts: Double?
     var batteryTemperature: Double?
     var link: NetworkLink?
+    var sensors: SensorReading?
     /// What this Mac can report at all. Anything else is hidden instead of showing a dash.
     var abilities = Abilities()
 
@@ -69,4 +70,47 @@ struct AppUse: Sendable, Equatable, Identifiable {
     let path: String?
     /// In the card's own unit: share of one core, share of GPU time, bytes, bytes a second or watts.
     var value: Double
+}
+
+/// Fans, named temperatures and power, from the system controller.
+struct SensorReading: Sendable, Equatable {
+    /// Only groups that can be named with confidence. Most of the Mac's sensors have no published meaning.
+    enum Group: String, CaseIterable, Sendable {
+        case cpu = "CPU", gpu = "GPU", ssd = "SSD", battery = "Battery", wifi = "Wi-Fi"
+
+        /// Sorts a sensor's four-letter name into a group, as Apple silicon Macs name them.
+        init?(key: String) {
+            if key.hasPrefix("Tp") || key.hasPrefix("Te") { self = .cpu }
+            else if key.hasPrefix("Tg") { self = .gpu }
+            else if key.hasPrefix("TH0") { self = .ssd }
+            else if key.hasPrefix("TB"), key.hasSuffix("T") { self = .battery }
+            else if key == "TW0P" { self = .wifi }
+            else { return nil }
+        }
+    }
+
+    struct Temperature: Sendable, Equatable {
+        let group: Group
+        /// The average of the group's sensors.
+        let celsius: Double
+    }
+
+    struct Fan: Sendable, Equatable {
+        /// Zero while the fan is off.
+        let rpm: Double
+        let minimum: Double?
+        let maximum: Double?
+    }
+
+    var temperatures: [Temperature] = []
+    /// Empty on a Mac without fans.
+    var fans: [Fan] = []
+    /// What the whole Mac is drawing.
+    var macWatts: Double?
+    /// What the charger is supplying. Zero on battery.
+    var chargerWatts: Double?
+
+    func temperature(_ group: Group) -> Double? { temperatures.first { $0.group == group }?.celsius }
+    /// The fastest fan, for the menu bar.
+    var fastestFan: Double? { fans.map(\.rpm).max() }
 }

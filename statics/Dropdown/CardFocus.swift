@@ -83,7 +83,8 @@ struct CardFocus: Equatable {
             guard let metric = selected ?? shown ?? sections.first else { return .ignored }
             show(metric)
             selected = metric
-            zone = .graph
+            // A card without a graph has nothing to step into.
+            if metric.hasHistory { zone = .graph }
             return .done
         case (.tab, .graph): zone = .ranges; return .done
         case (.tab, .ranges): zone = .graph; return .done

@@ -32,6 +32,11 @@ struct MenuBarContent: Equatable {
     struct Part: Equatable {
         let metric: Metric
         let drawing: Drawing
+        /// The text label, read top to bottom.
+        var label: String { metric == .sensors ? (isFan ? "FAN" : "TMP") : metric.shortName }
+        /// The icon label.
+        var symbol: String { metric == .sensors ? (isFan ? "fan.fill" : "thermometer.medium") : metric.symbol }
+        var isFan = false
     }
 
     /// The space for bars inside a box, in points.
@@ -50,9 +55,13 @@ struct MenuBarContent: Equatable {
         parts.contains { if case .battery(_, _, _, let look) = $0.drawing { look != .normal } else { false } }
     }
 
-    init(sample: Sample, recent: [Metric: [GraphBar?]], watts: Double? = nil, isLowPowerMode: Bool = false, choices: [MenuBarChoice], labels: MenuBarLabels, colours: ColourSet, isOneColour: Bool) {
+    init(
+        sample: Sample, recent: [Metric: [GraphBar?]], watts: Double? = nil, sensors: SensorReading? = nil, unit: TemperatureUnit = .system,
+        isLowPowerMode: Bool = false, choices: [MenuBarChoice], labels: MenuBarLabels, colours: ColourSet, isOneColour: Bool
+    ) {
         parts = choices.filter(\.isOn).compactMap { choice in
-            Self.drawing(choice, sample, recent[choice.metric] ?? [], watts, isLowPowerMode).map { Part(metric: choice.metric, drawing: $0) }
+            Self.drawing(choice, sample, recent[choice.metric] ?? [], watts, sensors, unit, isLowPowerMode)
+                .map { Part(metric: choice.metric, drawing: $0, isFan: choice.style == .fanSpeed) }
         }
         self.labels = labels
         self.colours = colours
@@ -60,7 +69,9 @@ struct MenuBarContent: Equatable {
     }
 
     /// Nil only for a battery on a Mac without one. A reading that is missing for now shows a dash.
-    private static func drawing(_ choice: MenuBarChoice, _ sample: Sample, _ recent: [GraphBar?], _ watts: Double?, _ isLowPowerMode: Bool) -> Drawing? {
+    private static func drawing(
+        _ choice: MenuBarChoice, _ sample: Sample, _ recent: [GraphBar?], _ watts: Double?, _ sensors: SensorReading?, _ unit: TemperatureUnit, _ isLowPowerMode: Bool
+    ) -> Drawing? {
         func percentage(_ share: Double?) -> Drawing { .text(share.map(Format.percent) ?? "–", widest: "88%") }
         let dash = Drawing.text("–", widest: "88%")
         switch (choice.metric, choice.style) {
@@ -86,6 +97,8 @@ struct MenuBarContent: Equatable {
         case (.storage, .freeSpace): return .text(sample.volumes.first.map { Format.space($0.free).text } ?? "–", widest: "888 GB")
         case (.storage, .bar): return sample.volumes.first.map { .level(height($0.usedShare, atLeast: 2)) } ?? dash
         case (.storage, _): return percentage(sample.volumes.first?.usedShare)
+        case (.sensors, .fanSpeed): return .text(sensors?.fastestFan.map(Format.fan) ?? "–", widest: "8,888 rpm")
+        case (.sensors, _): return .text(sensors?.temperature(.cpu).map { Format.temperature($0, unit) } ?? "–", widest: "188°")
         case (.battery, let style):
             return sample.battery.map { battery in
                 let percent = Int((battery.charge * 100).rounded()), pluggedIn = battery.state != .onBattery

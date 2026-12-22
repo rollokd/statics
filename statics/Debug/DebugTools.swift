@@ -403,10 +403,13 @@ enum DebugTools {
                 return metric == .network ? GraphBar(first: value * 2e7, second: value * 8e6) : GraphBar(first: value, second: 0.1)
             })
         })
+        var sensors = SensorReading()
+        sensors.temperatures = [.init(group: .cpu, celsius: 52.4)]
+        sensors.fans = [.init(rpm: 2410, minimum: 1350, maximum: 5349)]
         var rows: [MenuBarContent] = []
         func add(_ choices: [MenuBarChoice], labels: MenuBarLabels = .text, colours: ColourSet = .spectrum, oneColour: Bool = false, charge: Double = 0.75, _ state: BatteryReading.State = .onBattery, lowPower: Bool = false) {
             sample.battery = BatteryReading(charge: charge, state: state, minutesLeft: 100)
-            rows.append(MenuBarContent(sample: sample, recent: recent, watts: 18.7, isLowPowerMode: lowPower, choices: choices, labels: labels, colours: colours, isOneColour: oneColour))
+            rows.append(MenuBarContent(sample: sample, recent: recent, watts: 18.7, sensors: sensors, isLowPowerMode: lowPower, choices: choices, labels: labels, colours: colours, isOneColour: oneColour))
         }
         func all(_ index: Int) -> [MenuBarChoice] { MenuBarChoice.standard.map { .init(metric: $0.metric, isOn: true, style: $0.metric.menuBarStyles[min(index, $0.metric.menuBarStyles.count - 1)]) } }
         add(MenuBarChoice.standard)

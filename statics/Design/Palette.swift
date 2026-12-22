@@ -18,6 +18,7 @@ struct Palette: Equatable, Sendable {
             case .network: Self.hex(dark ? 0x00A888 : 0x00B894)
             case .storage: Self.hex(dark ? 0xE24D8B : 0xEE7FAC)
             case .battery: Self.hex(dark ? 0x0AAC23 : 0x008A17)
+            case .sensors: Self.hex(dark ? 0xF05252 : 0xD83A3A)
             }
         case (.spectrum, .second), (.mono, .third): Self.primary(strong ? 0.7 : 0.42, dark)
         case (.spectrum, .third): Self.primary(strong ? 0.5 : 0.24, dark)

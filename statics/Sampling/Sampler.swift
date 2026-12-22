@@ -8,6 +8,7 @@ actor Sampler {
         case change(Sample)
         case details(Details)
         case gpuWatts(Double?)
+        case sensors(SensorReading?)
         case history(History, DayTotals?)
     }
 
@@ -28,6 +29,9 @@ actor Sampler {
     /// The menu bar item shows GPU watts, which needs one detailed reading even with the dropdown closed.
     private var needsWatts = false
     private lazy var watts = IOReport()
+    /// The menu bar item shows a fan or temperature, read with each update.
+    private var needsSensors = false
+    private lazy var sensors = SMC()
     private var loop: Task<Void, Never>?
     private var sample = Sample()
     /// When the last update was taken. Nil after a sleep, so history isn't filled in for that time.
@@ -102,6 +106,8 @@ actor Sampler {
         watts?.reset()
     }
 
+    func setNeedsSensors(_ needed: Bool) { needsSensors = needed }
+
     func save() {
         file.save(history, totals)
         lastSave = .now
@@ -140,6 +146,7 @@ actor Sampler {
         await record()
         await deliver(.update(sample))
         if needsWatts { await deliver(.gpuWatts(watts?.read()?.gpuWatts)) }
+        if needsSensors { await deliver(.sensors(sensors?.read())) }
         if isOpen { await readDetails() }
         return .seconds(pacing.seconds)
     }

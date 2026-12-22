@@ -58,25 +58,25 @@ struct MenuBarImage {
 
     private func piece(_ part: MenuBarContent.Part) -> Piece {
         switch part.drawing {
-        case .cores(let bars): labelled(part.metric, cores(bars))
-        case .graph(let bars): labelled(part.metric, graph(part.metric, bars))
-        case .mirroredGraph(let bars): labelled(part.metric, mirroredGraph(part.metric, bars))
-        case .text(let text, let widest): labelled(part.metric, value(text, widest: widest))
-        case .ring(let share): labelled(part.metric, ring(part.metric, Double(share) / 48))
-        case .level(let height): labelled(part.metric, level(part.metric, height))
+        case .cores(let bars): labelled(part, cores(bars))
+        case .graph(let bars): labelled(part, graph(part.metric, bars))
+        case .mirroredGraph(let bars): labelled(part, mirroredGraph(part.metric, bars))
+        case .text(let text, let widest): labelled(part, value(text, widest: widest))
+        case .ring(let share): labelled(part, ring(part.metric, Double(share) / 48))
+        case .level(let height): labelled(part, level(part.metric, height))
         // The arrows already say what this is, so it needs no icon.
-        case .speeds(let up, let down): content.labels == .text ? labelled(part.metric, speeds(up: up, down: down)) : speeds(up: up, down: down)
+        case .speeds(let up, let down): content.labels == .text ? labelled(part, speeds(up: up, down: down)) : speeds(up: up, down: down)
         case .battery(let percent, let pluggedIn, let number, let look): battery(percent: percent, pluggedIn: pluggedIn, number: number, look: look)
         }
     }
 
     // MARK: Parts
 
-    private func labelled(_ metric: Metric, _ piece: Piece) -> Piece {
+    private func labelled(_ part: MenuBarContent.Part, _ piece: Piece) -> Piece {
         switch content.labels {
         case .none: return piece
         case .icons:
-            let icon = symbol(metric.symbol, size: 12)
+            let icon = symbol(part.symbol, size: 12)
             return Piece(width: icon.width + 4 + piece.width) { x in
                 icon.draw(x)
                 piece.draw(x + icon.width + 4)
@@ -84,7 +84,7 @@ struct MenuBarImage {
         case .text:
             // Reads top to bottom, to the left of the part.
             return Piece(width: 9 + piece.width) { x in
-                for (index, letter) in metric.shortName.enumerated() {
+                for (index, letter) in part.label.enumerated() {
                     let letter = String(letter)
                     text(letter, labelFont, x: x + (6 - width(letter, labelFont)) / 2, middle: 17.5 - CGFloat(index) * 6.5)
                 }

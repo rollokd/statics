@@ -15,11 +15,16 @@ struct Card: View {
                 Spacer()
                 Text(metric.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
             }
-            CardGraph(model: model, metric: metric)
-            Divider().opacity(0.5)
-            HStack(alignment: .top, spacing: 20) {
-                VStack(spacing: 7) { CardDetails(model: model, metric: metric) }.frame(maxWidth: .infinity)
-                AppRows(model: model, metric: metric).frame(maxWidth: .infinity)
+            if metric.hasHistory {
+                CardGraph(model: model, metric: metric)
+                Divider().opacity(0.5)
+                HStack(alignment: .top, spacing: 20) {
+                    VStack(spacing: 7) { CardDetails(model: model, metric: metric) }.frame(maxWidth: .infinity)
+                    AppRows(model: model, metric: metric).frame(maxWidth: .infinity)
+                }
+            } else {
+                Divider().opacity(0.5)
+                SensorRows(sensors: model.details.sensors, unit: model.preferences.temperatureUnit)
             }
         }
         .padding(Layout.cardPadding)
@@ -59,6 +64,14 @@ private struct Headline: View {
             case .battery:
                 BigNumber(quantity: .init(value: sample.battery.map { Format.number($0.charge) } ?? "–", unit: "%"), size: 44)
                 if let battery = sample.battery { batteryState(battery) }
+            case .sensors:
+                let sensors = details.sensors
+                BigNumber(quantity: .init(value: sensors?.temperature(.cpu).map { Format.temperature($0, model.preferences.temperatureUnit) } ?? "–", unit: "CPU"), size: 44)
+                if let sensors, let fan = sensors.fastestFan {
+                    BigNumber(quantity: fan < 1 ? .init(value: "Off", unit: sensors.fans.count > 1 ? "fans" : "fan") : .init(value: Format.fan(fan).replacingOccurrences(of: " rpm", with: ""), unit: "rpm"), size: 26)
+                } else if let watts = sensors?.macWatts {
+                    BigNumber(quantity: .init(value: Format.watts(watts), unit: "W"), size: 26)
+                }
             }
         }
         // All cards have the same first line height, so switching between them doesn't make the graph jump.
@@ -134,6 +147,7 @@ private struct CardDetails: View {
             FactRow(name: "Health", value: model.facts.batteryHealth.map(Format.percent))
             FactRow(name: "Cycles", value: model.facts.batteryCycles.map(String.init))
             FactRow(name: "Temperature", value: details.batteryTemperature.map { Format.temperature($0, unit) })
+        case .sensors: EmptyView()
         }
     }
 
@@ -147,6 +161,61 @@ extension CPUReading {
     func average(tier: Int) -> Double {
         let usage = cores.filter { $0.tier == tier }.map(\.usage)
         return usage.isEmpty ? 0 : usage.reduce(0, +) / Double(usage.count)
+    }
+}
+
+/// Temperatures on the left, fans and power on the right.
+private struct SensorRows: View {
+    let sensors: SensorReading?
+    let unit: TemperatureUnit
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 20) {
+            VStack(alignment: .leading, spacing: 7) {
+                heading("Temperatures")
+                ForEach(sensors?.temperatures ?? [], id: \.group) { reading in
+                    FactRow(name: reading.group.rawValue, value: Format.temperature(reading.celsius, unit), help: reading.group.help)
+                }
+                if sensors?.temperatures.isEmpty ?? true { FactRow(name: "CPU", value: nil) }
+            }
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            VStack(alignment: .leading, spacing: 7) {
+                if let fans = sensors?.fans, !fans.isEmpty {
+                    heading(fans.count > 1 ? "Fans" : "Fan")
+                    ForEach(fans.indices, id: \.self) { index in
+                        let fan = fans[index]
+                        FactRow(name: fans.count > 1 ? "Fan \(index + 1)" : "Speed", value: Format.fan(fan.rpm), help: range(fan))
+                    }
+                }
+                heading("Power")
+                FactRow(name: "Mac", value: sensors?.macWatts.map { Format.watts($0) + " W" }, help: "What the whole Mac is drawing.")
+                if let charger = sensors?.chargerWatts, charger >= 0.5 { FactRow(name: "Charger", value: Format.watts(charger) + " W", help: "What the charger is supplying.") }
+            }
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+        }
+        // Keeps the card from shrinking while the first reading arrives.
+        .frame(minHeight: 140, alignment: .top)
+    }
+
+    private func heading(_ text: String) -> some View {
+        Text(text).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).frame(height: 14).accessibilityAddTraits(.isHeader)
+    }
+
+    private func range(_ fan: SensorReading.Fan) -> String {
+        guard let low = fan.minimum, let high = fan.maximum else { return "" }
+        return "Runs from \(Format.fan(low)) to \(Format.fan(high)) when on. It switches off when the Mac is cool."
+    }
+}
+
+extension SensorReading.Group {
+    var help: String {
+        switch self {
+        case .cpu: "The average of the CPU's sensors."
+        case .gpu: "The average of the GPU's sensors. They stop reporting while it is idle."
+        case .ssd: "The built-in drive."
+        case .battery: "The average of the battery's sensors."
+        case .wifi: "The Wi-Fi chip."
+        }
     }
 }
 

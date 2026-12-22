@@ -90,6 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         withObservationTracking {
             sampling.setInterval(preferences.interval)
             sampling.setNeedsWatts(preferences.menuBar.contains { $0.isOn && $0.style == .watts })
+            sampling.setNeedsSensors(preferences.menuBar.contains { $0.isOn && $0.metric == .sensors })
         } onChange: { [weak self] in
             DispatchQueue.main.async { self?.followPreferences() }
         }

@@ -52,6 +52,9 @@ enum Format {
 
     static func clockSpeed(_ gigahertz: Double) -> Quantity { Quantity(value: String(format: gigahertz < 1 ? "%.2f" : "%.1f", gigahertz), unit: "GHz") }
 
+    /// "Off", or a whole number of revolutions a minute such as "2,400 rpm".
+    static func fan(_ rpm: Double) -> String { rpm < 1 ? "Off" : rpm.rounded().formatted(.number.grouping(.automatic)) + " rpm" }
+
     static func watts(_ watts: Double) -> String { String(format: watts < 9.95 ? "%.1f" : "%.0f", watts) }
 
     static func temperature(_ celsius: Double, _ unit: TemperatureUnit) -> String {
@@ -87,6 +90,7 @@ enum Format {
         case .network, .storage: speed(value).text
         // Starting values, to adjust with real use.
         case .battery: value >= 1 ? "High" : value >= 0.25 ? "Medium" : "Low"
+        case .sensors: ""
         }
     }
 }
