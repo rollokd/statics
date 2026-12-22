@@ -7,7 +7,7 @@ final class DropdownModel {
     private(set) var sample = Sample()
     private(set) var recent: [Metric: [GraphBar?]] = [:]
     private(set) var details = Details()
-    /// False for the first moment after opening, when dashes stand in for readings that are on their way.
+    /// False until the first details arrive, when dashes stand in for readings that are on their way.
     private(set) var hasDetails = false
     private(set) var history = History()
     /// The minute the history graphs end at.
@@ -115,8 +115,7 @@ final class DropdownModel {
         isOpen = false
         timer?.cancel()
         change(animated: false) { $0 = CardFocus() }
-        details = Details()
-        hasDetails = false
+        // The last details stay, so the dropdown opens with them while new ones are read.
         powerModeProblem = nil
     }
 
