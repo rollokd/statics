@@ -78,7 +78,10 @@ struct CardGraph: View {
     private func figures(_ bar: GraphBar?) -> [String] {
         guard let bar else { return ["Nothing recorded"] }
         switch metric {
-        case .cpu: return ["User " + Format.percent(bar.first), "System " + Format.percent(bar.second), "Peak " + Format.percent(bar.firstPeak)]
+        case .cpu:
+            let scale = model.preferences.cpuScale
+            func cpu(_ share: Double) -> String { Format.percent(scale.shown(ofChip: share)) }
+            return ["User " + cpu(bar.first), "System " + cpu(bar.second), "Peak " + cpu(bar.firstPeak)]
         case .gpu, .memory: return ["Average " + Format.percent(bar.first), "Peak " + Format.percent(bar.firstPeak)]
         case .battery: return [Format.percent(bar.first), bar.isPluggedIn ? "On charger" : "On battery"]
         case .sensors: return []

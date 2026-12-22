@@ -6,7 +6,7 @@ enum Spoken {
         let sample = model.sample, details = model.details
         var parts: [String?]
         switch metric {
-        case .cpu: parts = [sample.cpu.map { percent($0.total) }, details.cpuClock.map { Format.clockSpeed($0).value + " gigahertz" }]
+        case .cpu: parts = [sample.cpu.map { percent(model.preferences.cpuScale.shown(ofChip: $0.total)) }, details.cpuClock.map { Format.clockSpeed($0).value + " gigahertz" }]
         case .gpu:
             parts = [sample.gpu.map { percent($0.usage) }, details.gpuWatts.map { Format.watts($0) + " watts" },
                      details.gpuTemperature.map { Format.temperature($0, model.preferences.temperatureUnit) }]
@@ -24,10 +24,10 @@ enum Spoken {
     }
 
     /// The menu bar item as one sentence, with only the metrics it shows.
-    static func menuBar(_ sample: Sample, _ metrics: [Metric], sensors: SensorReading? = nil, unit: TemperatureUnit = .system) -> String {
+    static func menuBar(_ sample: Sample, _ metrics: [Metric], sensors: SensorReading? = nil, unit: TemperatureUnit = .system, cpuScale: CPUScale = .wholeChip) -> String {
         let parts = metrics.compactMap { metric -> String? in
             switch metric {
-            case .cpu: sample.cpu.map { "CPU " + percent($0.total) }
+            case .cpu: sample.cpu.map { "CPU " + percent(cpuScale.shown(ofChip: $0.total)) }
             case .gpu: sample.gpu.map { "GPU " + percent($0.usage) }
             case .memory: sample.memory.map { "memory " + percent($0.usedShare) }
             case .network: sample.network?.speed.map { "download \(Format.speed($0.down).text), upload \(Format.speed($0.up).text)" }

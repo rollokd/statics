@@ -157,7 +157,6 @@ enum DebugTools {
             await wait(1)
             if let window = app.settings.window { await captureAlone(window, to: folder.appending(path: "settings-\(tab).png")) }
         }
-        print("item hidden by the notch:", app.menuBarItem.hiddenWidth, "of", app.menuBarItem.width)
     }
 
     private static func switching(_ app: AppDelegate, folder: URL) async {

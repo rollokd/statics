@@ -89,6 +89,15 @@ private struct GeneralSettings: View {
                     .pickerStyle(.segmented)
                 Picker("Temperature", selection: $preferences.temperatureUnit) { ForEach(TemperatureUnit.allCases, id: \.self) { Text($0.name).tag($0) } }
             }
+            Section {
+                Picker("CPU use", selection: $preferences.cpuScale) { ForEach(CPUScale.allCases, id: \.self) { Text($0.name).tag($0) } }
+                    .pickerStyle(.segmented)
+            } footer: {
+                Text(preferences.cpuScale == .wholeChip
+                     ? "All \(CPUScale.cores) cores busy shows as 100%."
+                     : "Each busy core adds 100%, so all \(CPUScale.cores) cores busy shows as \(CPUScale.cores * 100)%, as in Activity Monitor.")
+                    .foregroundStyle(.secondary)
+            }
             if hasPowerModeRule {
                 Section {
                     LabeledContent("Power mode switching") {
@@ -133,36 +142,29 @@ private struct MenuBarSettings: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Preview of the menu bar item")
             Text("Drag to reorder. Currently \(Int(item.width)) points wide.").font(.callout).foregroundStyle(.secondary)
-            if item.hiddenWidth > 0 {
-                Label(
-                    "About \(Int(item.hiddenWidth)) points are hidden behind the notch. Turn something off, choose a smaller style, or make room by quitting another menu bar app.",
-                    systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
-            }
             List {
                 ForEach($preferences.menuBar) { $choice in
-                    HStack(spacing: 10) {
+                    HStack(spacing: 8) {
                         Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary).accessibilityHidden(true)
-                        Toggle(isOn: $choice.isOn) { Label(choice.metric.name, systemImage: choice.metric.symbol) }.toggleStyle(.checkbox)
+                        Toggle(isOn: $choice.isOn) { Label(choice.metric.name, systemImage: choice.metric.symbol) }.toggleStyle(.checkbox).fixedSize()
+                        if choice.metric == .battery {
+                            Toggle("Time", isOn: $choice.showsTime)
+                                .toggleStyle(.checkbox)
+                                .fixedSize()
+                                .disabled(!choice.isOn)
+                                .help("The time until full while charging, or until empty on battery.")
+                        }
                         Spacer()
                         Picker("\(choice.metric.name) style", selection: $choice.style) {
                             ForEach(choice.metric.menuBarStyles, id: \.self) { Text($0.name) }
                         }
                         .labelsHidden()
-                        .frame(width: 170, alignment: .trailing)
+                        .frame(width: 150, alignment: .trailing)
                         .disabled(!choice.isOn)
-                        Group {
-                            if choice.hasLabel {
-                                Picker("\(choice.metric.name) label", selection: $choice.labels) {
-                                    ForEach(MenuBarLabels.allCases, id: \.self) { Text($0.name).tag($0) }
-                                }
-                                .labelsHidden()
-                            } else {
-                                Toggle("Time", isOn: $choice.showsTime)
-                                    .toggleStyle(.checkbox)
-                                    .help("The time until full while charging, or until empty on battery.")
-                            }
+                        Picker("\(choice.metric.name) label", selection: $choice.labels) {
+                            ForEach(MenuBarLabels.allCases, id: \.self) { Text($0.name).tag($0) }
                         }
+                        .labelsHidden()
                         .frame(width: 80, alignment: .leading)
                         .disabled(!choice.isOn)
                     }

@@ -83,14 +83,16 @@ enum Format {
     }
 
     /// The figure beside an app in a card's list.
-    static func appUse(_ value: Double, _ metric: Metric) -> String {
+    /// For the CPU, `value` is in cores' worth of time.
+    static func appUse(_ value: Double, _ metric: Metric, cpuScale: CPUScale = .perCore) -> String {
+        let value = metric == .cpu ? cpuScale.shown(cores: value) : value
         switch metric {
-        case .cpu, .gpu: value < 0.0995 ? String(format: "%.1f%%", value * 100) : percent(value)
-        case .memory: appMemory(value)
-        case .network, .storage: speed(value).text
+        case .cpu, .gpu: return value < 0.0995 ? String(format: "%.1f%%", value * 100) : percent(value)
+        case .memory: return appMemory(value)
+        case .network, .storage: return speed(value).text
         // Starting values, to adjust with real use.
-        case .battery: value >= 1 ? "High" : value >= 0.25 ? "Medium" : "Low"
-        case .sensors: ""
+        case .battery: return value >= 1 ? "High" : value >= 0.25 ? "Medium" : "Low"
+        case .sensors: return ""
         }
     }
 }
