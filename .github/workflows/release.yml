@@ -1,0 +1,80 @@
+# Tests every pull request and every change to main.
+# When main has a version with no release yet, it builds, signs and publishes that release,
+# and installed copies then offer the update. To release, merge a version bump with its notes.
+name: Release
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Use Xcode 27.3
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.3.app
+          xcodebuild -version
+          build=$(xcodebuild -version | awk '/^Build version/ { print $3 }')
+          if [ "$build" != 27C47 ]; then
+              echo "::error::Expected Xcode build 27C47, the one used locally, but the runner has $build."
+              exit 1
+          fi
+      - name: Test
+        run: xcodebuild -project statics.xcodeproj -scheme statics -destination platform=macOS -derivedDataPath build -quiet test
+      - name: Build the disk image
+        run: scripts/package.sh
+
+  release:
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Use Xcode 27.3
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.3.app
+          xcodebuild -version
+          build=$(xcodebuild -version | awk '/^Build version/ { print $3 }')
+          if [ "$build" != 27C47 ]; then
+              echo "::error::Expected Xcode build 27C47, the one used locally, but the runner has $build."
+              exit 1
+          fi
+      - name: Find the version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(xcodebuild -project statics.xcodeproj -scheme statics -configuration Release -showBuildSettings 2>/dev/null |
+              awk '$1 == "MARKETING_VERSION" { print $3; exit }')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+              echo "Statics $version is already released." >> "$GITHUB_STEP_SUMMARY"
+              echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+              echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Publish
+        if: steps.version.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          [ -n "$SPARKLE_PRIVATE_KEY" ] || { echo "Add the SPARKLE_PRIVATE_KEY secret first."; exit 1; }
+          scripts/release.sh --publish
+          echo "Published Statics ${{ steps.version.outputs.version }}." >> "$GITHUB_STEP_SUMMARY"

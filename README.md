@@ -34,7 +34,7 @@ xcodebuild -project statics.xcodeproj -scheme statics -configuration Release -de
 open build/Build/Products/Release/Statics.app
 ```
 
-To run the tests, use `-configuration Debug` and replace the last `build` with `test`. `scripts/package.sh` makes a DMG for your own use. `scripts/release.sh` also makes the signed update feed, and needs the owner's signing key.
+To run the tests, use `-configuration Debug` and replace the last `build` with `test`. `scripts/package.sh` makes a DMG for your own use. `scripts/release.sh` also makes the signed update feed, and needs the owner's signing key. Releases are published by GitHub Actions when a new version reaches `main`.
 
 If Xcode asks for your GitHub password while fetching Sparkle, choose Deny. It isn't needed.
 

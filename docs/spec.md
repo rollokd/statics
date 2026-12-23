@@ -347,7 +347,8 @@ Details are in [the distribution report](research/distribution.md).
 2. **Later:** join Apple's developer programme at 99 USD a year. The owner's legal name will be visible in the app's signature.
 3. **First public release:** a beta DMG on GitHub Releases, without an Apple certificate, so people click "Open Anyway" once. After joining, a signed and notarized DMG, plus a personal Homebrew tap using the same file: `brew install --cask rollokd/tap/statics`.
 4. **Updates:** Sparkle, with the owner's signing key backed up. The feed and every download are signed, and Statics refuses anything else. Without an Apple certificate, losing the key means everyone must reinstall by hand. Downloads are on the releases page of this repository. A version found by an automatic check waits in the menu and colours the gear, rather than opening a window. The Homebrew entry declares `auto_updates true`.
-5. **Later:** apply to the official Homebrew repository at 225 stars, or 75 if someone else submits it.
+5. **Publishing:** the Release workflow in `.github/workflows/release.yml` tests every pull request. When `main` has a version with no release yet, it builds, signs and publishes that release. So releasing means merging a pull request that raises `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` and adds `docs/releases/<version>.md`. The signing key is the `SPARKLE_PRIVATE_KEY` secret of the `release` environment, which only `main` can use. `scripts/release.sh --publish` does the same from the owner's Mac.
+6. **Later:** apply to the official Homebrew repository at 225 stars, or 75 if someone else submits it.
 
 **Licence:** MIT, with a `THIRD_PARTY_NOTICES` file for any copied code. Don't copy from GPL projects. For temperature sensors, don't copy the Stats project's `bridge.h`, because its origin is unclear.
 
