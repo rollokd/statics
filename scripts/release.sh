@@ -3,6 +3,7 @@
 # Add --publish to upload both to GitHub, once this commit is pushed. Installed copies will then offer the update.
 # They look at the latest release, which GitHub never takes from pre-releases, so even a beta is a normal release.
 # Before each release, raise MARKETING_VERSION and CURRENT_PROJECT_VERSION, and write docs/releases/<version>.md.
+# It signs with the key in this Mac's keychain, or with SPARKLE_PRIVATE_KEY when that is set, as on GitHub.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repository=rollokd/statics
@@ -15,14 +16,22 @@ version=$(plutil -extract CFBundleShortVersionString raw "$plist")
 notes=docs/releases/$version.md
 [ -f "$notes" ] || { echo "Write $notes first."; exit 1; }
 # An app with another key could never update again.
-key=$("$tools/generate_keys" --account statics -p)
-[ "$(plutil -extract SUPublicEDKey raw "$plist")" = "$key" ] || { echo "The app's update key isn't the one in this keychain."; exit 1; }
+if [ -n "${SPARKLE_PRIVATE_KEY:-}" ]; then
+    # The exported key is the 32-byte Ed25519 seed. Wrapped as PKCS#8, openssl gives its public key.
+    key=$( { printf 302e020100300506032b657004220420 | xxd -r -p; printf %s "$SPARKLE_PRIVATE_KEY" | base64 -d; } |
+        openssl pkey -inform DER -pubout -outform DER | tail -c 32 | base64)
+    signing=(--ed-key-file -)
+else
+    key=$("$tools/generate_keys" --account statics -p)
+    signing=(--account statics)
+fi
+[ "$(plutil -extract SUPublicEDKey raw "$plist")" = "$key" ] || { echo "The app's update key doesn't match the signing key."; exit 1; }
 
 rm -rf "$folder"
 mkdir -p "$folder"
 cp build/Statics.dmg "$folder/Statics.dmg"
 cp "$notes" "$folder/Statics.md"
-"$tools/generate_appcast" --account statics --embed-release-notes \
+printf %s "${SPARKLE_PRIVATE_KEY:-}" | "$tools/generate_appcast" "${signing[@]}" --embed-release-notes \
     --download-url-prefix "https://github.com/$repository/releases/download/v$version/" "$folder"
 echo "Statics $version is in $folder"
 
