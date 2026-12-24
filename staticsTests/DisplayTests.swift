@@ -104,7 +104,8 @@ struct MenuBarContentTests {
         }
         #expect(time(.onBattery, 222) == "3:42")
         #expect(time(.charging, 65) == "1:05")
-        #expect(time(.onBattery, nil) == "–")
+        #expect(time(.onBattery, nil) == "–:––")
+        #expect(time(.charging, nil) == "–:––")
         #expect(time(.full, nil) == nil)
         #expect(time(.pluggedInNotCharging, 30) == nil)
         #expect(time(.onBattery, 222, shown: false) == nil)
