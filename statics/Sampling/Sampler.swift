@@ -145,6 +145,9 @@ actor Sampler {
             sample.volumes = VolumeReader.read()
             // macOS reports battery changes itself. This is a safety net.
             sample.battery = battery.read()
+        } else if sample.battery?.isCalculatingTime == true {
+            // Don't leave the time blank for up to a minute after macOS has it.
+            sample.battery = battery.read()
         }
         await record()
         await deliver(.update(sample))

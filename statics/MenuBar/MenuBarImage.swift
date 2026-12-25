@@ -68,7 +68,7 @@ struct MenuBarImage {
         case .speeds(let up, let down): part.labels == .text ? labelled(part, speeds(up: up, down: down)) : speeds(up: up, down: down)
         case .battery(let percent, let pluggedIn, let number, let look, let time):
             // Room for times under 10 hours, which nearly all are. Longer ones still fit, a little wider.
-            labelled(part, beside(battery(percent: percent, pluggedIn: pluggedIn, number: number, look: look), time.map { value($0, widest: "8:88") }))
+            labelled(part, beside(battery(percent: percent, pluggedIn: pluggedIn, number: number, look: look), time.map { value($0, widest: "8:88", faint: $0 == MenuBarContent.unknownTime) }))
         }
     }
 
@@ -111,8 +111,10 @@ struct MenuBarImage {
         }
     }
 
-    private func value(_ value: String, widest: String) -> Piece {
-        Piece(width: max(width(widest, valueFont), width(value, valueFont))) { x in text(value, valueFont, x: x, middle: Self.height / 2) }
+    private func value(_ value: String, widest: String, faint: Bool = false) -> Piece {
+        Piece(width: max(width(widest, valueFont), width(value, valueFont))) { x in
+            text(value, valueFont, colour: faint ? ink.withAlphaComponent(0.55) : nil, x: x, middle: Self.height / 2)
+        }
     }
 
     /// Every graph sits in one outlined box with a faint fill. Draws its contents from the box's inner corner.
@@ -263,9 +265,9 @@ struct MenuBarImage {
 
     private func width(_ text: String, _ font: NSFont) -> CGFloat { ceil((text as NSString).size(withAttributes: [.font: font]).width) }
 
-    private func text(_ text: String, _ font: NSFont, x: CGFloat, middle: CGFloat) {
+    private func text(_ text: String, _ font: NSFont, colour: NSColor? = nil, x: CGFloat, middle: CGFloat) {
         (text as NSString).draw(
             at: NSPoint(x: x, y: middle - font.capHeight / 2 + font.descender),
-            withAttributes: [.font: font, .foregroundColor: ink])
+            withAttributes: [.font: font, .foregroundColor: colour ?? ink])
     }
 }
