@@ -83,6 +83,9 @@ struct BatteryReading: Sendable, Equatable {
     let state: State
     /// Minutes until empty, or until full while charging. Nil while macOS is working it out.
     let minutesLeft: Int?
+
+    /// macOS will give a time, but has none yet. Normal for a few minutes after waking or changing the charger.
+    var isCalculatingTime: Bool { minutesLeft == nil && (state == .onBattery || state == .charging) }
 }
 
 struct StorageSpeed: Sendable, Equatable {

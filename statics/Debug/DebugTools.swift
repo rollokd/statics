@@ -406,8 +406,8 @@ enum DebugTools {
         sensors.temperatures = [.init(group: .cpu, celsius: 52.4)]
         sensors.fans = [.init(rpm: 2410, minimum: 1350, maximum: 5349)]
         var rows: [MenuBarContent] = []
-        func add(_ choices: [MenuBarChoice], labels: MenuBarLabels = .text, colours: ColourSet = .spectrum, oneColour: Bool = false, charge: Double = 0.75, _ state: BatteryReading.State = .onBattery, lowPower: Bool = false) {
-            sample.battery = BatteryReading(charge: charge, state: state, minutesLeft: 100)
+        func add(_ choices: [MenuBarChoice], labels: MenuBarLabels = .text, colours: ColourSet = .spectrum, oneColour: Bool = false, charge: Double = 0.75, _ state: BatteryReading.State = .onBattery, lowPower: Bool = false, minutes: Int? = 100) {
+            sample.battery = BatteryReading(charge: charge, state: state, minutesLeft: minutes)
             rows.append(MenuBarContent(sample: sample, recent: recent, watts: 18.7, sensors: sensors, isLowPowerMode: lowPower, choices: choices.map { var choice = $0; choice.labels = labels; return choice }, colours: colours, isOneColour: oneColour))
         }
         func all(_ index: Int) -> [MenuBarChoice] { MenuBarChoice.standard.map { .init(metric: $0.metric, isOn: true, style: $0.metric.menuBarStyles[min(index, $0.metric.menuBarStyles.count - 1)]) } }
@@ -421,6 +421,7 @@ enum DebugTools {
         for (charge, state) in [(1, .full), (0.43, .onBattery), (0.1, .onBattery)] as [(Double, BatteryReading.State)] {
             add([.init(metric: .battery, isOn: true, style: .batteryWithNumber), .init(metric: .battery, isOn: true, style: .batteryOnly)], charge: charge, state, lowPower: true)
         }
+        add([.init(metric: .battery, isOn: true, style: .batteryWithNumber, showsTime: true)], minutes: nil)
         add([])
         let view = Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
             ForEach(rows.indices, id: \.self) { row in

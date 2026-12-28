@@ -142,7 +142,7 @@ The menu bar uses the same colours as the dropdown. On chips with a third core t
 - **GPU temperature** shows a dash while the GPU is idle, because the sensor stops reporting.
 - **Memory "Available"** includes cached files that macOS can reclaim. Total = app + wired + compressed + available.
 - **Storage "free"** includes purgeable space, and the card shows the purgeable amount separately.
-- **Time left** shows "Calculating" when macOS has no estimate yet. While charging, it shows the time until full. †
+- **Time left** shows "Calculating" when macOS has no estimate yet. While charging, it shows the time until full. The menu bar has no room for the word, so it shows a faint "–:––". †
 - **Plugged in but not charging** is its own state. Don't assume a plugged-in Mac is charging.
 - **Off charger for** counts from when the charger was last unplugged, including sleep. While plugged in, the row reads "Plugged in for". †
 - **Mac uptime** is the time since the last restart.
@@ -299,7 +299,7 @@ Readers  →  Sampler  →  Live values  →  Menu bar item
 | Reading | When |
 |---|---|
 | CPU, GPU, memory, network, storage speeds | Every update, only if the item, the dropdown or history needs them |
-| Battery charge | When macOS reports a change, and once a minute |
+| Battery charge | When macOS reports a change, and once a minute. With every update while macOS has no time estimate |
 | Free space | Once a minute, off the main thread |
 | App lists | Every update while that card is open |
 | Temperatures, clock speeds, Wi-Fi details | Every update while the dropdown is open |

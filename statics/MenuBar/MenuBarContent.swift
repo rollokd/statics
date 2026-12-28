@@ -21,9 +21,12 @@ struct MenuBarContent: Equatable {
         /// In half points.
         case level(Int)
         case speeds(up: String, down: String)
-        /// `time` is until full while charging, and until empty on battery. A dash while macOS works it out.
+        /// `time` is until full while charging, and until empty on battery. `unknownTime` while macOS works it out.
         case battery(percent: Int, pluggedIn: Bool, number: Bool, look: BatteryLook, time: String?)
     }
+
+    /// Shaped like a time, so it's clear what is missing. Not 0:00, which would look like an empty battery.
+    static let unknownTime = "–:––"
 
     /// Yellow in Low Power Mode, and otherwise red when low, as Apple's is.
     enum BatteryLook: Equatable { case normal, low, lowPowerMode }
@@ -104,7 +107,7 @@ struct MenuBarContent: Equatable {
                 let percent = Int((battery.charge * 100).rounded()), pluggedIn = battery.state != .onBattery
                 let look: BatteryLook = isLowPowerMode ? .lowPowerMode : percent <= 20 && !pluggedIn ? .low : .normal
                 let counts = choice.showsTime && (battery.state == .charging || battery.state == .onBattery)
-                let time = counts ? battery.minutesLeft.map { Format.time(minutes: $0) } ?? "–" : nil
+                let time = counts ? battery.minutesLeft.map { Format.time(minutes: $0) } ?? unknownTime : nil
                 return .battery(percent: percent, pluggedIn: pluggedIn, number: style != .batteryOnly, look: look, time: time)
             }
         }
